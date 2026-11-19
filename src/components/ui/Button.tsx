@@ -3,7 +3,7 @@ import type { Route } from "next";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "accent" | "secondary" | "ghost";
+type Variant = "primary" | "accent" | "secondary" | "ghost" | "inverse";
 type Size = "md" | "lg";
 
 const base =
@@ -14,6 +14,7 @@ const variants: Record<Variant, string> = {
   accent: "bg-lime text-ink hover:bg-lime-deep shadow-[4px_4px_0_0_var(--color-ink)] hover:shadow-[6px_6px_0_0_var(--color-ink)]",
   secondary: "border-2 border-ink bg-transparent text-ink hover:bg-ink hover:text-paper",
   ghost: "text-ink hover:bg-ink/5",
+  inverse: "border-2 border-paper/30 bg-transparent text-paper hover:border-paper hover:bg-paper/10",
 };
 
 const sizes: Record<Size, string> = {

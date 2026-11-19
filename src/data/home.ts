@@ -1,10 +1,4 @@
-import type {
-  FeaturedChallenge,
-  MatchPreview,
-  OrbitPlayer,
-  TickerEvent,
-  TournamentPreview,
-} from "@/types";
+import type { MatchPreview, OrbitPlayer, TickerEvent, TournamentPreview } from "@/types";
 
 // All homepage content is simulated demo data. No real players or results.
 
@@ -18,15 +12,6 @@ export const TICKER_EVENTS: readonly TickerEvent[] = [
   { id: "t7", handle: "binsearcher", action: "entered", detail: "Quick Match queue" },
   { id: "t8", handle: "treetop", action: "advanced to", detail: "Demo Cup semifinal" },
 ];
-
-export const FEATURED_CHALLENGE: FeaturedChallenge = {
-  title: "Rotated Checkpoint Search",
-  topic: "Binary Search",
-  difficulty: "Medium",
-  summary:
-    "A sorted list of race checkpoints was rotated at an unknown pivot. Find a target checkpoint in logarithmic time.",
-  estimatedMinutes: 20,
-};
 
 export const UPCOMING_TOURNAMENT: TournamentPreview = {
   name: "Friday Night Demo Cup",

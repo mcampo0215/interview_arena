@@ -1,4 +1,4 @@
-import { ArrowLeft, Construction } from "lucide-react";
+import { ArrowLeft, Code2, Construction } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { ButtonLink } from "@/components/ui/Button";
@@ -49,14 +49,18 @@ export function PlaceholderPage({
         <Card as="section" tone="dark" className="flex flex-col justify-between gap-6">
           <div>
             <h2 className="font-display text-2xl uppercase">Meanwhile</h2>
-            <p className="mt-2 text-paper/70">
-              Head back to the command center or jump into practice once Phase 2 lands.
-            </p>
+            <p className="mt-2 text-paper/70">Warm up in solo practice or head back to the command center.</p>
           </div>
-          <ButtonLink href="/" variant="accent" className="self-start">
-            <ArrowLeft aria-hidden="true" className="size-4" />
-            Command center
-          </ButtonLink>
+          <div className="flex flex-wrap gap-3">
+            <ButtonLink href="/practice" variant="accent">
+              <Code2 aria-hidden="true" className="size-4" />
+              Practice Solo
+            </ButtonLink>
+            <ButtonLink href="/" variant="inverse">
+              <ArrowLeft aria-hidden="true" className="size-4" />
+              Command center
+            </ButtonLink>
+          </div>
         </Card>
       </div>
     </div>

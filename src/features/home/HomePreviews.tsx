@@ -4,8 +4,11 @@ import type { ReactNode } from "react";
 import { ArrowUpRight, Clock, Trophy, Users } from "lucide-react";
 import { Badge, DemoTag, DifficultyBadge } from "@/components/ui/Badge";
 import { Eyebrow } from "@/components/ui/Card";
-import { FEATURED_CHALLENGE, RECENT_MATCH, UPCOMING_TOURNAMENT } from "@/data/home";
+import { RECENT_MATCH, UPCOMING_TOURNAMENT } from "@/data/home";
+import { FEATURED_PROBLEM_SLUG, getProblem } from "@/data/problems";
 import { cn } from "@/lib/cn";
+
+const featured = getProblem(FEATURED_PROBLEM_SLUG)!;
 
 function PreviewCard({
   href,
@@ -58,19 +61,19 @@ export function HomePreviews() {
           On the board
         </h2>
         <p className="max-w-sm text-sm text-muted">
-          Previews built from demo data. Practice, tournaments, and match history open fully in later phases.
+          Previews built from demo data. Tournaments and match history open fully in later phases.
         </p>
       </div>
 
       <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
-        <PreviewCard href="/practice" cta="Open practice" label="Featured challenge" dark>
-          <h3 className="font-display text-3xl uppercase leading-tight">{FEATURED_CHALLENGE.title}</h3>
-          <p className="text-paper/70">{FEATURED_CHALLENGE.summary}</p>
+        <PreviewCard href={`/practice/${featured.slug}`} cta="Open workspace" label="Featured challenge" dark>
+          <h3 className="font-display text-3xl uppercase leading-tight">{featured.title}</h3>
+          <p className="text-paper/70">{featured.summary}</p>
           <div className="flex flex-wrap gap-2">
-            <Badge tone="lime">{FEATURED_CHALLENGE.topic}</Badge>
-            <Badge tone="inverse">{FEATURED_CHALLENGE.difficulty}</Badge>
+            <Badge tone="lime">{featured.topic}</Badge>
+            <Badge tone="inverse">{featured.difficulty}</Badge>
             <Badge tone="inverse">
-              <Clock aria-hidden="true" className="size-3" />~{FEATURED_CHALLENGE.estimatedMinutes} min
+              <Clock aria-hidden="true" className="size-3" />~{featured.estimatedMinutes} min
             </Badge>
           </div>
         </PreviewCard>

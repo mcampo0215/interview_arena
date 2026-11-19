@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "predev": "node scripts/copy-monaco.mjs",
     "build": "next build",
+    "prebuild": "node scripts/copy-monaco.mjs",
     "start": "next start",
     "lint": "eslint"
   },
