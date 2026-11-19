@@ -1,26 +1,116 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* InterviewArena design tokens */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-paper: #f7f7f3;
+  --color-paper-deep: #eeeee7;
+  --color-ink: #111210;
+  --color-muted: #70746c;
+  --color-line: #d9d9d1;
+  --color-lime: #d8ff42;
+  --color-lime-deep: #b8e000;
+  --color-editor: #111315;
+  --color-editor-line: #25282b;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  --font-display: var(--font-archivo-black), "Arial Black", Impact, system-ui,
+    sans-serif;
+  --font-sans: var(--font-manrope), "Segoe UI", system-ui, -apple-system,
+    sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "Cascadia Code", Consolas,
+    ui-monospace, monospace;
+
+  --animate-orbit: orbit 28s linear infinite;
+  --animate-orbit-ccw: orbit 28s linear infinite reverse;
+  --animate-orbit-slow: orbit 42s linear infinite;
+  --animate-orbit-slow-ccw: orbit 42s linear infinite reverse;
+  --animate-sweep: orbit 6s linear infinite;
+  --animate-ticker: ticker 48s linear infinite;
+  --animate-live: live 1.6s ease-out infinite;
+  --animate-drift: drift 9s ease-in-out infinite;
+  --animate-float: float 7s ease-in-out infinite;
+
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes ticker {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes live {
+    0% {
+      transform: scale(1);
+      opacity: 0.7;
+    }
+    100% {
+      transform: scale(2.6);
+      opacity: 0;
+    }
+  }
+  @keyframes drift {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    50% {
+      transform: translate(6px, -10px);
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
   }
 }
 
+:root {
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
+  background: var(--color-paper);
+  color: var(--color-ink);
+  overflow-x: clip;
+}
+
+::selection {
+  background: var(--color-lime);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 6px var(--color-lime);
+}
+
+/* Lets a parent pause every continuous loop inside it. */
+[data-motion="paused"] [class*="animate-"],
+[data-pause-on-hover]:hover [class*="animate-"] {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }
