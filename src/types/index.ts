@@ -20,6 +20,21 @@ export interface TickerEvent {
 
 export type ProblemStatus = "solved" | "attempted" | "todo";
 
+export type RankTier = "Bronze" | "Silver" | "Gold" | "Platinum";
+
+export interface DuelPlayer {
+  handle: string;
+  displayName: string;
+  rating: number;
+  tier: RankTier;
+}
+
+export interface DemoOpponent extends DuelPlayer {
+  /** Fraction of the time limit at which this scripted opponent "submits". */
+  finishFraction: number;
+  style: string;
+}
+
 /** A sample case shown to the user. Expected outputs are authored, never computed from user code. */
 export interface TestCase {
   input: string;

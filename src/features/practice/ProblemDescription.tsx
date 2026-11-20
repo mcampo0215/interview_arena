@@ -11,13 +11,18 @@ export function ProblemDescription({
   problem,
   previous,
   next,
+  context = "practice",
 }: {
   problem: Problem;
   previous?: ProblemSummary;
   next?: ProblemSummary;
+  /** Duels hide practice navigation and the demo player's progress status. */
+  context?: "practice" | "duel";
 }) {
+  const practice = context === "practice";
   return (
     <article className="space-y-8 p-5 sm:p-8">
+      {practice ? (
       <nav aria-label="Problem navigation" className="flex items-center justify-between gap-3">
         <Link
           href="/practice"
@@ -47,6 +52,7 @@ export function ProblemDescription({
           ) : null}
         </div>
       </nav>
+      ) : null}
 
       <header className="space-y-4">
         <h1 className="font-display text-3xl uppercase leading-[0.95] sm:text-4xl">{problem.title}</h1>
@@ -56,7 +62,7 @@ export function ProblemDescription({
           <span className="inline-flex items-center gap-1 font-mono text-xs text-muted">
             <Clock aria-hidden="true" className="size-3.5" />~{problem.estimatedMinutes} min
           </span>
-          <ProblemStatusIndicator status={problem.status} className="ml-auto" />
+          {practice ? <ProblemStatusIndicator status={problem.status} className="ml-auto" /> : null}
         </div>
       </header>
 

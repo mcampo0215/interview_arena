@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "inverse";
@@ -38,7 +38,7 @@ export function Button({
   className,
   type = "button",
   ...props
-}: StyleProps & ButtonHTMLAttributes<HTMLButtonElement>) {
+}: StyleProps & ComponentPropsWithRef<"button">) {
   return <button type={type} className={buttonClasses({ variant, size, className })} {...props} />;
 }
 
