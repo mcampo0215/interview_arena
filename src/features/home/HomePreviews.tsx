@@ -61,7 +61,7 @@ export function HomePreviews() {
           On the board
         </h2>
         <p className="max-w-sm text-sm text-muted">
-          Previews built from demo data. Tournaments and match history open fully in later phases.
+          Previews built from demo data. Open any card for the full screen.
         </p>
       </div>
 

@@ -19,7 +19,7 @@ export const DEMO_OPPONENTS: Record<Difficulty, readonly DemoOpponent[]> = {
   ],
   Hard: [
     { handle: "graphwalker", displayName: "graphwalker", rating: 1840, tier: "Platinum", finishFraction: 0.72, style: "Deep thinker" },
-    { handle: "dp_dynamo", displayName: "dp_dynamo", rating: 1765, tier: "Gold", finishFraction: 0.81, style: "Edge-case hunter" },
+    { handle: "dp_dynamo", displayName: "dp_dynamo", rating: 1695, tier: "Gold", finishFraction: 0.81, style: "Edge-case hunter" },
     { handle: "nullpointer", displayName: "nullpointer", rating: 1905, tier: "Platinum", finishFraction: 0.66, style: "Relentless" },
   ],
 };

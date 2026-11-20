@@ -1,22 +1,21 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { DemoTag } from "@/components/ui/Badge";
+import { TOURNAMENTS } from "@/data/competition";
+import { TournamentBoard } from "@/features/tournaments/TournamentBoard";
 
 export const metadata: Metadata = { title: "Tournaments" };
 
-const PLANNED = [
-  "Tournament cards with mock schedules",
-  "Local-only registration state",
-  "Animated 8-player bracket with mobile text fallback"
-] as const;
-
 export default function TournamentsPage() {
   return (
-    <PlaceholderPage
-      eyebrow="Brackets"
-      title="Tournaments"
-      description="Browse mock tournaments and follow an animated 8-player single-elimination bracket."
-      phase={4}
-      planned={PLANNED}
-    />
+    <div className="mx-auto w-full max-w-7xl space-y-12 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <PageHeader
+        eyebrow="Brackets"
+        title="Tournaments"
+        description="Mock 8-player single-elimination events. Registration only changes this page's local demo state; schedules and results are fictional."
+        aside={<DemoTag>Mock tournaments</DemoTag>}
+      />
+      <TournamentBoard tournaments={TOURNAMENTS} />
+    </div>
   );
 }

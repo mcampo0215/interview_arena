@@ -1,22 +1,30 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/components/layout/PlaceholderPage";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { getProblem } from "@/data/problems";
+import { ACHIEVEMENTS, MATCH_HISTORY, PROFILE, SKILLS } from "@/data/profile";
+import { ProfileView } from "@/features/profile/ProfileView";
 
 export const metadata: Metadata = { title: "Profile" };
 
-const PLANNED = [
-  "Mock identity and rank progression",
-  "Achievements and match history",
-  "Local-only personalization controls"
-] as const;
+const matches = MATCH_HISTORY.map((match) => ({ ...match, problemTitle: getProblem(match.problemSlug)?.title ?? match.problemSlug }));
+const strengths = [...SKILLS].sort((a, b) => b.score - a.score).slice(0, 3);
 
 export default function ProfilePage() {
   return (
-    <PlaceholderPage
-      eyebrow="Player card"
-      title="Profile"
-      description="A mock player identity with rank progression, achievements, match history, and topic strengths."
-      phase={4}
-      planned={PLANNED}
-    />
+    <div className="mx-auto w-full max-w-7xl space-y-12 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <PageHeader
+        eyebrow="Player card"
+        title="Profile"
+        description="A mock player identity for the prototype. There is no login; personalization changes stay on this page and reset on reload."
+      />
+      <ProfileView
+        defaultName={PROFILE.displayName}
+        rating={PROFILE.rating}
+        history={PROFILE.ratingHistory}
+        matches={matches}
+        achievements={ACHIEVEMENTS}
+        strengths={strengths}
+      />
+    </div>
   );
 }
