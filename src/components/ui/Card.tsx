@@ -16,7 +16,9 @@ export function Card({
     <Tag
       className={cn(
         "rounded-3xl border p-5 sm:p-6",
-        tone === "dark" ? "border-ink bg-ink text-paper" : "border-line bg-white/70",
+        tone === "dark"
+          ? "theme-light border-ink bg-ink text-paper dark:border-white/10"
+          : "border-line bg-surface",
         "transition-[transform,box-shadow,border-color] duration-300",
         className,
       )}

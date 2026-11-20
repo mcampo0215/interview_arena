@@ -16,7 +16,7 @@ export function ProblemStatusIndicator({ status, className }: { status: ProblemS
         aria-hidden="true"
         className={cn(
           "size-4",
-          status === "solved" && "fill-lime text-ink",
+          status === "solved" && "fill-lime text-on-lime",
           status === "attempted" && "text-ink",
           status === "todo" && "text-muted",
         )}

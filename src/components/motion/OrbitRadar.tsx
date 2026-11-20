@@ -40,7 +40,7 @@ function Ring({ ring, spin, counterSpin }: { ring: OrbitPlayer["ring"]; spin: st
             <span
               className={cn(
                 "grid size-10 place-items-center rounded-full border-2 border-ink font-mono text-xs font-bold sm:size-12 sm:text-sm",
-                ring === "inner" ? "bg-lime text-ink" : "bg-paper text-ink",
+                ring === "inner" ? "bg-lime text-on-lime" : "bg-paper text-ink",
               )}
             >
               {player.initials}
@@ -98,7 +98,7 @@ export function OrbitRadar({ className }: { className?: string }) {
           className="absolute inset-0 rounded-full bg-ink/20 animate-live"
           style={{ animationDuration: "2.4s" }}
         />
-        <span className="relative grid size-full place-items-center rounded-full bg-ink font-display text-2xl text-lime shadow-[0_0_0_6px_var(--color-paper)] sm:text-4xl">
+        <span className="theme-light relative grid size-full place-items-center rounded-full bg-ink font-display text-2xl text-lime shadow-[0_0_0_6px_var(--color-paper)] sm:text-4xl dark:shadow-[0_0_0_6px_#0f100e]">
           1v1
         </span>
       </div>

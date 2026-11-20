@@ -105,7 +105,7 @@ export function ProblemExplorer({
 
   return (
     <div className="space-y-8">
-      <section aria-label="Filter problems" className="space-y-5 rounded-3xl border border-line bg-white/70 p-5 sm:p-6">
+      <section aria-label="Filter problems" className="space-y-5 rounded-3xl border border-line bg-surface p-5 sm:p-6">
         <div className="grid gap-3 md:grid-cols-[1fr_auto_auto]">
           <div className="relative">
             <label htmlFor={ids.search} className="sr-only">

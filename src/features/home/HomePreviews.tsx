@@ -30,7 +30,7 @@ function PreviewCard({
         className={cn(
           "group flex h-full flex-col justify-between gap-8 rounded-3xl border-2 p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-1",
           dark
-            ? "border-ink bg-ink text-paper hover:shadow-[6px_6px_0_0_var(--color-lime)]"
+            ? "theme-light border-ink bg-ink text-paper hover:shadow-[6px_6px_0_0_var(--color-lime)] dark:border-white/10"
             : "border-ink bg-paper hover:shadow-[6px_6px_0_0_var(--color-ink)]",
         )}
       >

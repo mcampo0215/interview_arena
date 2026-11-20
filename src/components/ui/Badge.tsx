@@ -6,7 +6,7 @@ type Tone = "neutral" | "lime" | "ink" | "outline" | "inverse" | "outline-invers
 
 const tones: Record<Tone, string> = {
   neutral: "bg-paper-deep text-ink",
-  lime: "bg-lime text-ink",
+  lime: "bg-lime text-on-lime",
   ink: "bg-ink text-paper",
   outline: "border border-ink/25 text-ink",
   inverse: "bg-paper/10 text-paper",

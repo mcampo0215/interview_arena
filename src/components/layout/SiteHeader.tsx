@@ -7,6 +7,7 @@ import { Menu, X } from "lucide-react";
 import { NAV_ITEMS, isActivePath } from "@/lib/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import { ThemeToggle } from "./ThemeToggle";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -32,7 +33,7 @@ export function SiteHeader() {
         <Link href="/" className="group flex min-w-0 items-center gap-2" onClick={() => setOpen(false)}>
           <span
             aria-hidden="true"
-            className="grid size-8 shrink-0 place-items-center rounded-lg bg-ink font-display text-sm text-lime transition-transform duration-300 group-hover:-rotate-6"
+            className="theme-light grid size-8 shrink-0 place-items-center rounded-lg bg-ink font-display text-sm text-lime transition-transform duration-300 group-hover:-rotate-6 dark:ring-1 dark:ring-white/15"
           >
             IA
           </span>
@@ -64,6 +65,7 @@ export function SiteHeader() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-2">
+          <ThemeToggle className="hidden sm:inline-flex" />
           <span className="hidden sm:block">
             <Link href="/duel" className={buttonClasses({ variant: "accent" })}>
               Start a Duel
@@ -104,13 +106,16 @@ export function SiteHeader() {
                   )}
                 >
                   {item.label}
-                  <span className={cn("font-mono text-xs", active ? "text-lime" : "text-muted")}>
+                  <span className={cn("font-mono text-xs", active ? "text-paper/70" : "text-muted")}>
                     0{index + 1}
                   </span>
                 </Link>
               </li>
             );
           })}
+          <li className="mt-2 border-t border-line pt-2">
+            <ThemeToggle variant="labeled" className="w-full hover:bg-ink/5" />
+          </li>
           <li className="pt-2 sm:hidden">
             <Link
               href="/duel"

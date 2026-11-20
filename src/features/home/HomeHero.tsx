@@ -25,7 +25,7 @@ export function HomeHero() {
     <div data-motion={paused ? "paused" : "running"}>
       <section
         aria-labelledby="hero-title"
-        className="relative overflow-hidden bg-[linear-gradient(to_right,rgb(17_18_16/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(17_18_16/0.05)_1px,transparent_1px)] bg-size-[56px_56px]"
+        className="bg-grid relative overflow-hidden"
       >
         <div className="mx-auto grid max-w-7xl items-center gap-10 px-4 pb-14 pt-10 sm:px-6 sm:pt-14 lg:grid-cols-[1.15fr_1fr] lg:gap-6 lg:px-8 lg:pb-20 lg:pt-16">
           <div className="relative z-10 space-y-7">
@@ -41,7 +41,7 @@ export function HomeHero() {
               {HEADLINE.map((line, index) => (
                 <span key={line.text} className="block overflow-hidden pb-[0.06em]">
                   <motion.span
-                    className={cn("inline-block", line.highlight && "bg-lime px-[0.12em] -mx-[0.04em]")}
+                    className={cn("inline-block", line.highlight && "bg-lime px-[0.12em] -mx-[0.04em] text-on-lime")}
                     initial={{ y: "105%" }}
                     animate={{ y: 0 }}
                     transition={{ duration: 0.7, delay: 0.1 + index * 0.09, ease: [0.22, 1, 0.36, 1] }}
@@ -95,7 +95,7 @@ export function HomeHero() {
               <p className="text-sm font-bold">5 demo players</p>
             </div>
             <div
-              className="absolute -right-1 bottom-[10%] rounded-2xl bg-ink px-3 py-2 text-paper shadow-[4px_4px_0_0_var(--color-lime)] animate-float sm:-right-4"
+              className="theme-light absolute -right-1 bottom-[10%] rounded-2xl bg-ink px-3 py-2 text-paper shadow-[4px_4px_0_0_var(--color-lime)] animate-float sm:-right-4 dark:ring-1 dark:ring-white/10"
               style={{ animationDelay: "-3.5s" }}
             >
               <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-lime">Round</p>
@@ -105,7 +105,7 @@ export function HomeHero() {
         </div>
       </section>
 
-      <div className="flex flex-col border-y border-ink bg-ink text-paper sm:flex-row sm:items-center">
+      <div className="theme-light flex flex-col border-y border-ink bg-ink text-paper sm:flex-row sm:items-center dark:border-white/10">
         <div className="flex items-center justify-between gap-3 border-b border-paper/15 px-4 py-2.5 sm:border-b-0 sm:border-r sm:px-6">
           <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-lime">
             <LiveDot />

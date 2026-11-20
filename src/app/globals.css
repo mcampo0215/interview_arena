@@ -1,14 +1,50 @@
 @import "tailwindcss";
 
+/* `dark:` utilities follow the data-theme attribute set by the theme script, not the OS setting. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Theme values. `paper` is the page surface and `ink` the foreground, so they swap in dark mode. */
+:root,
+.theme-light {
+  --paper: #f7f7f3;
+  --paper-deep: #eeeee7;
+  --ink: #111210;
+  --muted: #70746c;
+  --line: #d9d9d1;
+  --surface: rgb(255 255 255 / 0.7);
+}
+
+:root {
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --paper: #0f100e;
+  --paper-deep: #1e201c;
+  --ink: #f1f1ea;
+  --muted: #9da196;
+  --line: #2e312c;
+  --surface: #171916;
+  color-scheme: dark;
+}
+
+/*
+ * `.theme-light` re-scopes the light values inside dark mode. It marks intentionally dark areas
+ * (editor, ticker, inverse cards) that use `bg-ink text-paper`, so they stay dark with light text.
+ */
+
 /* InterviewArena design tokens */
 @theme inline {
-  --color-paper: #f7f7f3;
-  --color-paper-deep: #eeeee7;
-  --color-ink: #111210;
-  --color-muted: #70746c;
-  --color-line: #d9d9d1;
+  --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
   --color-lime: #d8ff42;
   --color-lime-deep: #b8e000;
+  /* Text on lime is always dark, in both themes. */
+  --color-on-lime: #111210;
   --color-editor: #111315;
   --color-editor-line: #25282b;
 
@@ -69,10 +105,6 @@
   }
 }
 
-:root {
-  color-scheme: light;
-}
-
 html {
   background: var(--color-paper);
   color: var(--color-ink);
@@ -88,7 +120,15 @@ body {
 
 ::selection {
   background: var(--color-lime);
-  color: var(--color-ink);
+  color: var(--color-on-lime);
+}
+
+/* Faint blueprint grid that follows the current theme's ink color. */
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in oklab, var(--color-ink) 6%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-ink) 6%, transparent) 1px, transparent 1px);
+  background-size: 56px 56px;
 }
 
 :focus-visible {

@@ -73,7 +73,7 @@ export function ProblemDescription({
           Examples
         </h2>
         {problem.sampleTests.map((test, index) => (
-          <div key={index} className="space-y-2 rounded-2xl border border-line bg-white/70 p-4">
+          <div key={index} className="space-y-2 rounded-2xl border border-line bg-surface p-4">
             <p className="text-sm font-extrabold">Example {index + 1}</p>
             <dl className="grid gap-1.5 font-mono text-[13px]">
               <div className="grid gap-x-3 sm:grid-cols-[5.5rem_1fr]">
@@ -109,7 +109,7 @@ export function ProblemDescription({
           Hints
         </h2>
         {problem.hints.map((hint, index) => (
-          <details key={index} className="group rounded-2xl border border-line bg-white/70 px-4 py-3">
+          <details key={index} className="group rounded-2xl border border-line bg-surface px-4 py-3">
             <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-bold">
               <Lightbulb aria-hidden="true" className="size-4 group-open:fill-lime" />
               Hint {index + 1}

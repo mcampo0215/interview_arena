@@ -76,7 +76,10 @@ export function Workspace({
         {description}
       </aside>
 
-      <section aria-label={`Code workspace for ${title}`} className="flex min-h-0 flex-col bg-editor text-paper">
+      <section
+        aria-label={`Code workspace for ${title}`}
+        className="theme-light flex min-h-0 flex-col bg-editor text-paper"
+      >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-editor-line px-4 py-3">
           <div className="flex items-center gap-3">
             <label htmlFor={languageId} className="sr-only">
@@ -129,7 +132,7 @@ export function Workspace({
           <div
             role="alertdialog"
             aria-labelledby={`${languageId}-reset`}
-            className="flex flex-wrap items-center justify-between gap-3 border-b border-editor-line bg-lime px-4 py-2.5 text-ink"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-editor-line bg-lime px-4 py-2.5 text-on-lime"
           >
             <p id={`${languageId}-reset`} className="text-sm font-bold">
               Discard your edits and restore the starter code?
