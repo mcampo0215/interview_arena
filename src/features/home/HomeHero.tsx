@@ -1,8 +1,8 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useInView } from "motion/react";
 import { Pause, Play, Swords, Code2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { LiveDot } from "@/components/motion/LiveDot";
 import { OrbitRadar } from "@/components/motion/OrbitRadar";
 import { Ticker } from "@/components/motion/Ticker";
@@ -20,9 +20,12 @@ const PILLARS = ["Python workspace", "Head-to-head duels", "8-player brackets"] 
 
 export function HomeHero() {
   const [paused, setPaused] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Stop the continuous loops while the hero is scrolled offscreen to save work.
+  const inView = useInView(rootRef, { margin: "120px" });
 
   return (
-    <div data-motion={paused ? "paused" : "running"}>
+    <div ref={rootRef} data-motion={paused || !inView ? "paused" : "running"}>
       <section
         aria-labelledby="hero-title"
         className="bg-grid relative overflow-hidden"

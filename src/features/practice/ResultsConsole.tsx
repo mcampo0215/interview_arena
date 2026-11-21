@@ -26,11 +26,11 @@ function DemoBanner({ children }: { children: ReactNode }) {
 function Field({ label, children, muted }: { label: string; children: ReactNode; muted?: boolean }) {
   return (
     <div className="grid gap-1">
-      <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-paper/45">{label}</span>
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-widest text-paper/55">{label}</span>
       <code
         className={cn(
           "block overflow-x-auto whitespace-pre rounded-lg bg-paper/5 px-3 py-2 font-mono text-[13px]",
-          muted ? "italic text-paper/45" : "text-paper",
+          muted ? "italic text-paper/55" : "text-paper",
         )}
       >
         {children}

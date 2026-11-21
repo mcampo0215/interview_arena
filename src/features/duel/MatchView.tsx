@@ -243,7 +243,7 @@ export function MatchView({
                     animate={{ opacity: 1, x: 0 }}
                     className="flex items-baseline gap-3 rounded-lg px-2 py-1 text-sm"
                   >
-                    <span className="font-mono text-xs tabular-nums text-paper/45">{formatClock(event.at)}</span>
+                    <span className="font-mono text-xs tabular-nums text-paper/55">{formatClock(event.at)}</span>
                     <span
                       className={cn(
                         "font-bold",

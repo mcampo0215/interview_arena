@@ -120,7 +120,7 @@ export default function CodeEditor({ path, defaultValue, onChange, onDraftRestor
   }, [path, editorRef]);
 
   return (
-    <div className="relative h-full min-h-[inherit] w-full">
+    <div className="relative h-full min-h-[inherit] w-full overflow-hidden">
       <div ref={containerRef} className="absolute inset-0" />
       {ready ? null : (
         <div className="absolute inset-0">

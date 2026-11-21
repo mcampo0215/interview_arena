@@ -9,7 +9,7 @@
   --paper: #f7f7f3;
   --paper-deep: #eeeee7;
   --ink: #111210;
-  --muted: #70746c;
+  --muted: #666a62; /* spec #70746c, darkened for WCAG AA */
   --line: #d9d9d1;
   --surface: rgb(255 255 255 / 0.7);
 }
