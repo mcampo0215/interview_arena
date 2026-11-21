@@ -5,11 +5,14 @@ import { ArrowUpRight, Award, Lock } from "lucide-react";
 import { useId, useState } from "react";
 import { AnimatedBar } from "@/components/motion/AnimatedBar";
 import { Badge, DemoTag } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
 import { RankEmblem } from "@/components/ui/RankEmblem";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
 import { TIER_FLOORS, tierFor } from "@/lib/rank";
+import type { UpdateMeInput } from "@/lib/validation/profile";
 import type { Achievement, CoachInsight, MatchRecord } from "@/types";
+import type { MeDTO } from "@/types/api";
 import { RatingChart } from "./RatingChart";
 
 const AVATAR_COLORS = [
@@ -31,13 +34,19 @@ export interface MatchRow extends MatchRecord {
   problemTitle: string;
 }
 
+export interface ProfileAccount {
+  me: MeDTO;
+  save: (input: UpdateMeInput) => Promise<string | null>;
+}
+
 export function ProfileView({
   defaultName,
-  rating,
+  rating: demoRating,
   history,
   matches,
   achievements,
   strengths,
+  account,
 }: {
   defaultName: string;
   rating: number;
@@ -45,12 +54,32 @@ export function ProfileView({
   matches: readonly MatchRow[];
   achievements: readonly Achievement[];
   strengths: readonly CoachInsight[];
+  /** When present, the card shows the signed-in user's saved profile and personalization is persisted. */
+  account?: ProfileAccount;
 }) {
-  const [name, setName] = useState(defaultName);
-  const [color, setColor] = useState<AvatarColor>("lime");
-  const [showRating, setShowRating] = useState(true);
+  const saved = account?.me;
+  const [name, setName] = useState(saved?.displayName ?? defaultName);
+  const [color, setColor] = useState<AvatarColor>(saved?.avatarColor ?? "lime");
+  const [showRating, setShowRating] = useState(saved?.showRating ?? true);
   const [filter, setFilter] = useState<HistoryFilter>("all");
+  const [saveState, setSaveState] = useState<{ kind: "idle" | "saving" | "saved" | "error"; message?: string }>({ kind: "idle" });
   const ids = { name: useId(), rating: useId(), colors: useId() };
+
+  const rating = saved?.rating ?? demoRating;
+  const dirty = saved
+    ? name.trim() !== saved.displayName || color !== saved.avatarColor || showRating !== saved.showRating
+    : false;
+
+  async function onSave() {
+    if (!account || !saved) return;
+    const input: UpdateMeInput = {};
+    if (name.trim() !== saved.displayName) input.displayName = name;
+    if (color !== saved.avatarColor) input.avatarColor = color;
+    if (showRating !== saved.showRating) input.showRating = showRating;
+    setSaveState({ kind: "saving" });
+    const error = await account.save(input);
+    setSaveState(error ? { kind: "error", message: error } : { kind: "saved" });
+  }
 
   const tier = tierFor(rating);
   const floors = [...TIER_FLOORS].reverse();
@@ -72,17 +101,19 @@ export function ProfileView({
             </span>
             <div className="min-w-0 space-y-2">
               <div className="flex flex-wrap items-center gap-2">
-                <DemoTag>Demo profile</DemoTag>
-                <span className="font-mono text-xs text-muted">@you</span>
+                {saved ? <Badge tone="lime">Your account</Badge> : <DemoTag>Demo profile</DemoTag>}
+                <span className="font-mono text-xs text-muted">@{saved?.handle ?? "you"}</span>
               </div>
               <h2 className="break-words font-display text-4xl uppercase leading-none sm:text-5xl">{name.trim() || "Unnamed player"}</h2>
               <p className="flex flex-wrap items-center gap-2 text-sm">
                 <RankEmblem tier={tier} size="sm" />
                 <span className="font-bold">{tier}</span>
                 {showRating ? <span className="font-mono text-muted">· {rating} rating</span> : null}
-                <span className="font-mono text-muted">
-                  · {wins}–{matches.length - wins} in last {matches.length}
-                </span>
+                {saved ? null : (
+                  <span className="font-mono text-muted">
+                    · {wins}–{matches.length - wins} in last {matches.length}
+                  </span>
+                )}
               </p>
             </div>
           </div>
@@ -94,7 +125,11 @@ export function ProfileView({
                   {rating} / {nextFloor.min}
                 </span>
               </div>
-              <AnimatedBar value={toNext} label={`Demo progress to ${nextFloor.tier}`} barClassName="bg-lime-deep" />
+              <AnimatedBar
+                value={toNext}
+                label={`${saved ? "" : "Demo "}progress to ${nextFloor.tier}`}
+                barClassName="bg-lime-deep"
+              />
             </div>
           ) : null}
         </section>
@@ -104,7 +139,11 @@ export function ProfileView({
             <h2 id="personalize-title" className="font-display text-xl uppercase">
               Personalize
             </h2>
-            <p className="text-xs text-muted">Applies to this page view only. Nothing is saved; there is no account yet.</p>
+            <p className="text-xs text-muted">
+              {saved
+                ? "Saved to your account. Your handle is permanent."
+                : "Applies to this page view only. Sign in to save these settings."}
+            </p>
           </div>
           <div className="space-y-1.5">
             <label htmlFor={ids.name} className="text-sm font-bold">
@@ -153,17 +192,50 @@ export function ProfileView({
               className="size-5 accent-[#b8e000]"
             />
           </label>
-          <button
-            type="button"
-            onClick={() => {
-              setName(defaultName);
-              setColor("lime");
-              setShowRating(true);
-            }}
-            className="text-sm font-bold underline underline-offset-4 hover:no-underline"
-          >
-            Reset personalization
-          </button>
+          {saved ? (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <Button
+                  variant="accent"
+                  onClick={() => void onSave()}
+                  disabled={!dirty || saveState.kind === "saving" || name.trim().length === 0}
+                >
+                  {saveState.kind === "saving" ? "Saving…" : "Save changes"}
+                </Button>
+                <button
+                  type="button"
+                  disabled={!dirty}
+                  onClick={() => {
+                    setName(saved.displayName);
+                    setColor(saved.avatarColor);
+                    setShowRating(saved.showRating);
+                    setSaveState({ kind: "idle" });
+                  }}
+                  className="text-sm font-bold underline underline-offset-4 hover:no-underline disabled:opacity-50"
+                >
+                  Discard
+                </button>
+              </div>
+              <p
+                role="status"
+                className={cn("min-h-4 text-xs font-bold", saveState.kind === "error" ? "text-[#d4493b]" : "text-muted")}
+              >
+                {saveState.kind === "saved" && !dirty ? "Saved." : saveState.kind === "error" ? saveState.message : ""}
+              </p>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setName(defaultName);
+                setColor("lime");
+                setShowRating(true);
+              }}
+              className="text-sm font-bold underline underline-offset-4 hover:no-underline"
+            >
+              Reset personalization
+            </button>
+          )}
         </section>
       </div>
 
@@ -172,7 +244,9 @@ export function ProfileView({
           <h2 id="progression-title" className="font-display text-3xl uppercase">
             Rank progression
           </h2>
-          <span className="font-mono text-xs text-muted">Last {history.length} demo matches</span>
+          <span className="font-mono text-xs text-muted">
+            {saved ? "Demo data until ranked duels go live · " : ""}Last {history.length} demo matches
+          </span>
         </div>
         <div className="rounded-3xl border border-line bg-surface p-4 sm:p-6">
           <RatingChart history={history} />
@@ -229,6 +303,7 @@ export function ProfileView({
                 Achievements
               </h2>
               <span className="font-mono text-xs text-muted">
+                {saved ? "Demo · " : ""}
                 {unlocked} / {achievements.length}
               </span>
             </div>

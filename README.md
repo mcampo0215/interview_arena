@@ -1,26 +1,47 @@
-# InterviewArena ? frontend prototype
+# InterviewArena — competition-first interview practice
 
-A competition-first software engineering interview practice platform. This repository is the **frontend-only V1 prototype**: every screen is interactive, but players, matches, rankings, judging, and coaching are **simulated demo data**. No code is executed, no accounts exist, and nothing is sent to a server.
+A competition-first software engineering interview practice platform. The frontend prototype is complete, and the backend is being built in phases.
 
-The full product specification is kept as a local, untracked document.
+- **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating.
+- **Still simulated:** players, matches, rankings, tournaments, judging, and coaching are demo data. No code is executed yet.
+
+The product and backend specifications are kept as local, untracked documents.
 
 ## Running locally
 
-Windows PowerShell blocks `npm.ps1` under the Restricted policy, so use `npm.cmd`:
+Windows PowerShell blocks `npm.ps1` under the Restricted policy, so use `npm.cmd`.
+
+### One-time setup
+
+1. **PostgreSQL in WSL2** (Ubuntu). Install `postgresql`, then create a dedicated role and two databases: one for development and one for tests. The test database name must contain `test`.
+2. **Environment.** Copy `.env.example` to `.env.local` and fill in `DATABASE_URL`, `TEST_DATABASE_URL`, and `BETTER_AUTH_SECRET`. The example file shows how to generate the secret. Never commit `.env.local`.
+3. **Install and migrate:**
 
 ```powershell
-npm.cmd install        # first time only
+npm.cmd install            # also runs `prisma generate`
+npm.cmd run db:migrate     # applies prisma/migrations to the dev database
+```
+
+### Everyday commands
+
+```powershell
 npm.cmd run dev        # http://localhost:3000 with live reload
+npm.cmd test           # Vitest: unit + integration tests against the test database
 npm.cmd run lint
 npm.cmd run build      # production build
 npm.cmd run start      # serve the production build
+npm.cmd run db:studio  # browse the dev database
 ```
 
-`predev` and `prebuild` run [scripts/copy-monaco.mjs](./scripts/copy-monaco.mjs), which copies the installed `monaco-editor` browser build into `public/monaco/` (gitignored) so the editor is self-hosted rather than loaded from a CDN.
+- `predev` and `pretest` run [scripts/ensure-db.mjs](./scripts/ensure-db.mjs). WSL shuts the distro down when nothing is attached, which also stops PostgreSQL. The script checks the database port and, if it is closed, starts a hidden WSL keep-alive and waits for PostgreSQL. Set `WSL_DISTRO` if your distro is not `Ubuntu`.
+- `predev` and `prebuild` also run [scripts/copy-monaco.mjs](./scripts/copy-monaco.mjs). It copies the installed `monaco-editor` browser build into `public/monaco/` (gitignored), so the editor is self-hosted rather than loaded from a CDN.
+- Tests switch `DATABASE_URL` to `TEST_DATABASE_URL`, apply migrations with `prisma migrate deploy`, and truncate tables between tests. They never touch the dev database.
 
 ## Stack
 
-Next.js 16 (App Router, Cache Components, Turbopack) ? React 19 ? TypeScript (strict) ? Tailwind CSS 4 ? `motion` ? `lucide-react` ? `@monaco-editor/react` (loader only; see `CodeEditor.tsx`).
+Next.js 16 (App Router, Cache Components, Turbopack) · React 19 · TypeScript (strict) · Tailwind CSS 4 · `motion` · `lucide-react` · `@monaco-editor/react` (loader only; see `CodeEditor.tsx`).
+
+Backend: Better Auth 1.7 (email/password, database sessions, database-backed rate limits) · Prisma 7 with the `pg` driver adapter · PostgreSQL 18 · Zod 4 · Vitest 4.
 
 ## Screens
 
@@ -29,32 +50,50 @@ Next.js 16 (App Router, Cache Components, Turbopack) ? React 19 ? TypeScript (st
 | `/` | Kinetic hero (orbit radar, floating cards, simulated ticker with pause control), previews linking to each area |
 | `/practice` | 18 original problems; search, topic, difficulty, status filters and sorting; empty state |
 | `/practice/[slug]` | Problem statement, Monaco Python editor, undoable reset, in-memory drafts across navigation, demo Run/Submit console |
-| `/duel` | `idle ? searching ? intro ? active ? results` state machine; matchmaking overlay, versus intro, timer, scripted opponent, event feed, pause / timeout / forfeit / reset, simulated results |
+| `/duel` | `idle → searching → intro → active → results` state machine; matchmaking overlay, versus intro, timer, scripted opponent, event feed, pause / timeout / forfeit / reset, simulated results |
 | `/tournaments` | Local registration and waitlist, animated 8-player bracket with step-through and replay |
 | `/rankings` | Demo leaderboard with podium, search, tier filter, sorting |
 | `/coach` | Illustrative skill profile with filter, drill recommendations, sample post-match feedback |
-| `/profile` | Local personalization, rating chart, achievements, filterable match history, top topics |
+| `/profile` | Signed in: saved name, avatar color, and rating visibility with your real handle and rating. Signed out: demo card with local-only personalization. Chart, history, achievements, and topics are demo data |
+| `/sign-up`, `/sign-in` | Account creation (display name, permanent handle, email, password) and sign-in; `?next=` returns to a same-site page |
 
-A light/dark theme switch lives in the header, mobile menu, and footer (choice saved in `localStorage` under `theme`).
+The header shows an account menu (profile, sign out) or a Sign in link; the mobile menu has the same actions. A light/dark theme switch lives in the header, mobile menu, and footer (choice saved in `localStorage` under `theme`).
+
+## API
+
+All `/api/v1` responses are JSON with `cache-control: no-store` and an `x-request-id` header. Errors use `{ "error": { "code", "message", "requestId", "details?" } }`.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `/api/auth/*` | Better Auth (sign-up, sign-in, sign-out, session). Sign-in is limited to 10 per minute and sign-up to 20 per hour per IP |
+| `GET /api/v1/me` | The caller's own profile; `401` without a session |
+| `PATCH /api/v1/me` | Update `displayName`, `avatarColor`, or `showRating`. Requires a same-origin `Origin` header (`403` otherwise) and a JSON body of 16 KB or less. Unknown or server-owned fields such as `rating`, `handle`, or `userId` return `422` |
+
+User identity always comes from the session cookie, never from the request body. Handles are permanent; attempts to change one through the auth API are rejected.
 
 ## Project structure
 
 ```text
+prisma/           schema.prisma and migrations
 src/
-  app/            routes, layout, global styles and theme tokens, error and 404 pages
+  app/            routes, layout, global styles and theme tokens, error and 404 pages, API route handlers
   components/     layout (header, footer, theme toggle), ui primitives, motion pieces, editor
-  features/       one folder per screen: home, practice, duel, tournaments, rankings, coach, profile
+  features/       one folder per screen, plus auth (sign-in form, account menu)
   data/           typed mock data (problems, duel script, competition, profile)
-  hooks/ lib/     theme hook, rank tiers, navigation, class helper
-  types/          shared domain types
-scripts/          copy-monaco.mjs
+  generated/      Prisma client (generated, gitignored)
+  hooks/ lib/     theme and profile hooks, auth client, shared Zod validation, rank tiers, navigation
+  server/         server-only code: env validation, Prisma client, Better Auth config, API helpers, services
+  types/          shared domain types and API transport types
+scripts/          copy-monaco.mjs, ensure-db.mjs
+tests/            unit and integration tests (Vitest)
 ```
 
 ## What is simulated
 
-- **Code execution and judging:** Run/Submit never execute code. Consoles say "DEMO RESULT ? code not executed". Sample expected outputs were verified against reference solutions.
+- **Code execution and judging:** Run/Submit never execute code. Consoles say "DEMO RESULT — code not executed". Sample expected outputs were verified against reference solutions.
 - **Opponents:** duel opponents follow a deterministic script; results depend only on submission timing and are labeled simulated.
-- **Players, rankings, tournaments, profile, coach:** fictional data. Registration, personalization, and drafts live in React state or Monaco's in-memory models and reset on reload.
+- **Players, rankings, tournaments, coach, and profile history:** fictional data. Tournament registration, signed-out personalization, and editor drafts live in React state or Monaco's in-memory models and reset on reload.
+- **Email:** verification and password reset are not available until an email provider is chosen.
 
 ## Backend integration points
 
@@ -65,23 +104,25 @@ scripts/          copy-monaco.mjs
 | Monaco in-memory models (`CodeEditor.tsx`) | Optional per-user draft autosave |
 | `duelMachine.ts` searching / `MATCH_FOUND` | Matchmaking queue and room service |
 | `duelMachine.ts` `TICK` and opponent script | Server-authoritative clock and real-time room events (WebSocket) |
-| `getOutcome()` | Outcome from judge verdicts plus timing; server-side rating updates (e.g. Elo or Glicko) |
+| `getOutcome()` | Outcome from judge verdicts plus timing; server-side Elo rating updates |
 | `DuelLobby` demo room code | Invite and private-room API |
 | `data/competition.ts` | Tournaments API (registration, bracket generation, results) and rankings API (pagination; add timeframe tabs once real data exists) |
-| `data/profile.ts` | Auth, profile and personalization persistence, match history, achievements |
+| `data/profile.ts` | Match history and achievements (account and profile persistence are done) |
 | `SKILLS` and `SAMPLE_FEEDBACK` | Analytics and AI coach service grounded in judged results. Complexity feedback needs a specified judging method, not an LLM guess |
 
-## QA status (Phase 5)
+## QA status
 
-- `npm.cmd run lint` and `npm.cmd run build` pass; all routes prerender.
-- Automated sweep of 8 screens ? 5 widths (360, 390, 768, 1024, 1440) ? 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve.
+- `npm.cmd run lint`, `npm.cmd test`, and `npm.cmd run build` pass; every page still prerenders statically, and the API routes are dynamic.
+- Frontend sweep (Phase 5) of 8 screens × 5 widths (360, 390, 768, 1024, 1440) × 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve. Re-run with the account pages included: no overflow or page errors at 360–1440 px in both themes.
 - Computed WCAG AA text contrast passes on every screen and duel state in both themes (the spec's secondary gray was darkened slightly from `#70746C` to `#666A62` to reach 4.5:1).
-- Keyboard: skip link first, visible focus on every stop, focus-trapped matchmaking dialog with Escape, Escape-closable mobile menu.
+- Keyboard: skip link first, visible focus on every stop, focus-trapped matchmaking dialog with Escape, Escape-closable mobile and account menus.
 - Motion honors `prefers-reduced-motion`; homepage loops pause when offscreen or via the "Pause animations" control; duel timers pause when the route is hidden.
 
 ## Known limitations
 
-- `npm audit` reports 2 low-severity advisories in `dompurify`, pinned by `monaco-editor@0.57.0`. Accepted for the prototype; `npm audit fix` would downgrade Monaco without fixing them. Recheck before any public deployment.
+- `npm audit` reports 2 low-severity advisories in `dompurify`, pinned by `monaco-editor@0.57.0`. `npm audit fix` would downgrade Monaco without fixing them.
+- `npm audit` reports 3 high-severity ReDoS advisories in `effect`, pulled in by the `prisma` CLI's config loader. The CLI runs only at development and build time and is not part of the app's runtime. Accepted for local development; recheck before any deployment.
+- Rate limits key on `x-forwarded-for`. That is only trustworthy behind a proxy that sets it, so it must be configured before deployment.
 - An unknown `/practice/<slug>` renders the 404 page but returns HTTP 200, a side effect of streaming the workspace inside Suspense under Cache Components.
 - Browsers log "preloaded but not used" warnings for the three `next/font` files; fonts load correctly.
 - Mobile layouts were verified by automated measurement; a pass on a physical phone is still recommended.

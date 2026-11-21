@@ -8,6 +8,7 @@ import { NAV_ITEMS, isActivePath } from "@/lib/navigation";
 import { buttonClasses } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import { ThemeToggle } from "./ThemeToggle";
+import { AccountMenu, MobileAccountLinks } from "@/features/auth/AccountMenu";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -66,6 +67,7 @@ export function SiteHeader() {
 
         <div className="flex shrink-0 items-center gap-2">
           <ThemeToggle className="hidden sm:inline-flex" />
+          <AccountMenu className="hidden sm:block" />
           <span className="hidden sm:block">
             <Link href="/duel" className={buttonClasses({ variant: "accent" })}>
               Start a Duel
@@ -115,6 +117,9 @@ export function SiteHeader() {
           })}
           <li className="mt-2 border-t border-line pt-2">
             <ThemeToggle variant="labeled" className="w-full hover:bg-ink/5" />
+          </li>
+          <li className="sm:hidden">
+            <MobileAccountLinks onNavigate={() => setOpen(false)} />
           </li>
           <li className="pt-2 sm:hidden">
             <Link

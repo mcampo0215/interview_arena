@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Generated copy of the monaco-editor browser build.
     "public/monaco/**",
+    // Generated Prisma client.
+    "src/generated/**",
   ]),
 ]);
 

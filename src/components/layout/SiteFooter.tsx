@@ -9,8 +9,8 @@ export function SiteFooter() {
         <div className="max-w-md space-y-2">
           <p className="font-display text-xl uppercase">InterviewArena</p>
           <p className="text-sm text-muted">
-            Frontend prototype for software engineering interview practice. Players, matches, rankings, and
-            results shown here are simulated demo data. No code is executed and no accounts exist yet.
+            Software engineering interview practice, in early development. Accounts and profile settings are
+            real; players, matches, rankings, and results are still simulated demo data, and no code is executed yet.
           </p>
         </div>
         <div className="flex flex-col gap-4 md:items-end">

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { getProblem } from "@/data/problems";
 import { ACHIEVEMENTS, MATCH_HISTORY, PROFILE, SKILLS } from "@/data/profile";
-import { ProfileView } from "@/features/profile/ProfileView";
+import { ProfileScreen } from "@/features/profile/ProfileScreen";
 
 export const metadata: Metadata = { title: "Profile" };
 
@@ -15,9 +15,9 @@ export default function ProfilePage() {
       <PageHeader
         eyebrow="Player card"
         title="Profile"
-        description="A mock player identity for the prototype. There is no login; personalization changes stay on this page and reset on reload."
+        description="Your player card. Accounts can save a display name, avatar color, and rating visibility. Match history and achievements stay demo data until ranked duels go live."
       />
-      <ProfileView
+      <ProfileScreen
         defaultName={PROFILE.displayName}
         rating={PROFILE.rating}
         history={PROFILE.ratingHistory}
