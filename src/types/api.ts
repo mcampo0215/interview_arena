@@ -1,5 +1,5 @@
 import type { AvatarColor } from "@/lib/validation/profile";
-import type { RankTier } from "@/types";
+import type { Problem, ProblemStatus, ProblemSummary, RankTier } from "@/types";
 
 // Versioned transport types for /api/v1. Kept separate from database models and UI mock types.
 
@@ -34,4 +34,26 @@ export interface MeDTO {
   rating: number;
   tier: RankTier;
   createdAt: string;
+}
+
+/** Public catalog page. Cursors are opaque. */
+export interface ProblemListDTO {
+  items: ProblemSummary[];
+  nextCursor: string | null;
+}
+
+/** Public problem: statement, displayed samples, starter code, and only the count of hidden tests. */
+export type ProblemDTO = Problem;
+
+export interface ProgressEntryDTO {
+  slug: string;
+  status: Exclude<ProblemStatus, "todo">;
+  attempts: number;
+  solvedAt: string | null;
+  updatedAt: string;
+}
+
+/** The caller's progress. Problems without an entry are "todo". */
+export interface ProgressDTO {
+  items: ProgressEntryDTO[];
 }

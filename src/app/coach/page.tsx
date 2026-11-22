@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { DemoTag } from "@/components/ui/Badge";
 import { PROBLEMS, getProblem } from "@/data/problems";
-import { SAMPLE_FEEDBACK, SKILLS } from "@/data/profile";
+import { DEMO_SOLVED_SLUGS, SAMPLE_FEEDBACK, SKILLS } from "@/data/profile";
 import { CoachDashboard, type Recommendation } from "@/features/coach/CoachDashboard";
 
 export const metadata: Metadata = { title: "Coach" };
@@ -12,10 +12,10 @@ const recommendations: Recommendation[] = [...SKILLS]
   .slice(0, 3)
   .flatMap((skill) => {
     const problem =
-      PROBLEMS.find((candidate) => candidate.topic === skill.topic && candidate.status !== "solved") ??
+      PROBLEMS.find((candidate) => candidate.topic === skill.topic && !DEMO_SOLVED_SLUGS.includes(candidate.slug)) ??
       PROBLEMS.find((candidate) => candidate.topic === skill.topic);
     return problem
-      ? [{ slug: problem.slug, title: problem.title, topic: skill.topic, difficulty: problem.difficulty, reason: `${skill.topic} ? demo score ${skill.score}` }]
+      ? [{ slug: problem.slug, title: problem.title, topic: skill.topic, difficulty: problem.difficulty, reason: `${skill.topic} · demo score ${skill.score}` }]
       : [];
   });
 

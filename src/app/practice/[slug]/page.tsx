@@ -1,18 +1,23 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PROBLEMS, getAdjacentProblems, getProblem } from "@/data/problems";
 import { ProblemDescription } from "@/features/practice/ProblemDescription";
 import { Workspace } from "@/features/practice/Workspace";
 import { WorkspaceSkeleton } from "@/features/practice/WorkspaceSkeleton";
+import { problemSlugSchema } from "@/lib/validation/problems";
+import { getAdjacentProblems, getCatalogProblem, listCatalog } from "@/server/services/problems";
 
-export function generateStaticParams() {
-  return PROBLEMS.map((problem) => ({ slug: problem.slug }));
+export async function generateStaticParams() {
+  return (await listCatalog()).map((problem) => ({ slug: problem.slug }));
+}
+
+async function loadProblem(slug: string) {
+  return problemSlugSchema.safeParse(slug).success ? getCatalogProblem(slug) : null;
 }
 
 export async function generateMetadata({ params }: PageProps<"/practice/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  const problem = getProblem(slug);
+  const problem = await loadProblem(slug);
   return { title: problem ? problem.title : "Problem not found" };
 }
 
@@ -27,10 +32,10 @@ export default function ProblemPage({ params }: PageProps<"/practice/[slug]">) {
 
 async function ProblemWorkspace({ params }: Pick<PageProps<"/practice/[slug]">, "params">) {
   const { slug } = await params;
-  const problem = getProblem(slug);
+  const problem = await loadProblem(slug);
   if (!problem) notFound();
 
-  const { previous, next } = getAdjacentProblems(slug);
+  const { previous, next } = await getAdjacentProblems(slug);
 
   return (
     <Workspace

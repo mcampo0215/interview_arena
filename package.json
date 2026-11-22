@@ -6,7 +6,8 @@
     "dev": "next dev",
     "predev": "node scripts/ensure-db.mjs && node scripts/copy-monaco.mjs && prisma generate",
     "build": "next build",
-    "prebuild": "node scripts/copy-monaco.mjs && prisma generate",
+    "prebuild": "node scripts/ensure-db.mjs && node scripts/copy-monaco.mjs && prisma generate",
+    "postbuild": "node scripts/check-hidden-leak.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -17,7 +18,10 @@
     "db:generate": "prisma generate",
     "db:migrate": "node scripts/ensure-db.mjs && prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:studio": "node scripts/ensure-db.mjs && prisma studio"
+    "db:seed": "node scripts/ensure-db.mjs && prisma db seed",
+    "db:studio": "node scripts/ensure-db.mjs && prisma studio",
+    "judge:build": "python -m judge.authoring.build_suites",
+    "judge:check": "python -m judge.authoring.build_suites --check"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

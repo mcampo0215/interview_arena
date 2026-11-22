@@ -17,6 +17,16 @@ const eslintConfig = defineConfig([
     // Generated Prisma client.
     "src/generated/**",
   ]),
+  {
+    // Judge suites and reference solutions must never be bundled into the web app.
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        { patterns: [{ group: ["**/judge/**", "**/judge"], message: "Hidden tests and reference solutions stay out of src/." }] },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

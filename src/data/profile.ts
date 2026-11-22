@@ -10,6 +10,15 @@ export const PROFILE = {
   ratingHistory: [1200, 1235, 1260, 1248, 1290, 1330, 1312, 1365, 1410, 1398, 1455, 1490, 1475, 1520],
 } as const;
 
+/** Problems the demo player has "solved"; used only by the illustrative coach recommendations. */
+export const DEMO_SOLVED_SLUGS: readonly string[] = [
+  "ticket-pair-budget",
+  "balance-point-index",
+  "balanced-bracket-runs",
+  "tree-level-averages",
+  "stair-sprint-ways",
+];
+
 /** Newest first. Deltas match the last eight steps of PROFILE.ratingHistory. */
 export const MATCH_HISTORY: readonly MatchRecord[] = [
   { id: 14, opponent: "byte_runner", problemSlug: "window-of-distinct-tags", outcome: "Win", ratingDelta: 45, durationLabel: "14:08" },

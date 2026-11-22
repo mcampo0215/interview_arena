@@ -96,28 +96,28 @@ export interface TestCase {
   explanation?: string;
 }
 
-export interface Problem {
+/** Authored public content for a problem (src/data/problems.ts). Contains no hidden tests. */
+export interface ProblemContent {
   slug: string;
   title: string;
   topic: Topic;
   difficulty: Difficulty;
-  /** Mock progress for the demo player; not persisted anywhere. */
-  status: ProblemStatus;
   estimatedMinutes: number;
   summary: string;
   statement: string[];
   sampleTests: TestCase[];
   constraints: string[];
   hints: string[];
-  /** Size of the hidden suite a real judge would run. Displayed only; nothing is executed. */
-  hiddenTestCount: number;
   starterCode: string;
 }
 
-export type ProblemSummary = Pick<
-  Problem,
-  "slug" | "title" | "topic" | "difficulty" | "status" | "estimatedMinutes" | "summary"
->;
+/** A catalog problem served from the database. */
+export interface Problem extends ProblemContent {
+  /** Number of hidden judge tests. Only the count is public; the cases themselves stay on the server. */
+  hiddenTestCount: number;
+}
+
+export type ProblemSummary = Pick<Problem, "slug" | "title" | "topic" | "difficulty" | "estimatedMinutes" | "summary">;
 
 export interface TournamentPreview {
   name: string;

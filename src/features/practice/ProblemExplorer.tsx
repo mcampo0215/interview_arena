@@ -4,7 +4,8 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, Clock, Search, X } from "lucide-react";
 import { useId, useMemo, useState, type ReactNode } from "react";
-import { Badge, DemoTag, DifficultyBadge } from "@/components/ui/Badge";
+import { Badge, DifficultyBadge } from "@/components/ui/Badge";
+import { useProgress } from "@/hooks/useProgress";
 import { cn } from "@/lib/cn";
 import type { Difficulty, ProblemStatus, ProblemSummary, Topic } from "@/types";
 import { ProblemStatusIndicator, STATUS_LABEL } from "./ProblemStatusIndicator";
@@ -62,7 +63,12 @@ export function ProblemExplorer({
   const [difficulty, setDifficulty] = useState<Difficulty | null>(null);
   const [status, setStatus] = useState<ProblemStatus | "all">("all");
   const [sort, setSort] = useState<SortKey>("recommended");
-  const ids = { search: useId(), status: useId(), sort: useId() };
+  const ids = { search: useId(), status: useId(), sort: useId(), statusNote: useId() };
+  const progress = useProgress();
+  const tracking = progress.state === "ready";
+  const statusOf = progress.statusOf;
+  // Status filtering only applies once the signed-in user's progress has loaded.
+  const statusFilter = tracking ? status : "all";
 
   const visible = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -74,7 +80,7 @@ export function ProblemExplorer({
           problem.summary.toLowerCase().includes(needle)) &&
         (!topic || problem.topic === topic) &&
         (!difficulty || problem.difficulty === difficulty) &&
-        (status === "all" || problem.status === status),
+        (statusFilter === "all" || statusOf(problem.slug) === statusFilter),
     );
     const sorted = [...filtered];
     switch (sort) {
@@ -92,9 +98,9 @@ export function ProblemExplorer({
         break;
     }
     return sorted;
-  }, [problems, query, topic, difficulty, status, sort]);
+  }, [problems, query, topic, difficulty, statusFilter, statusOf, sort]);
 
-  const filtersActive = query !== "" || topic !== null || difficulty !== null || status !== "all";
+  const filtersActive = query !== "" || topic !== null || difficulty !== null || statusFilter !== "all";
 
   function clearFilters() {
     setQuery("");
@@ -127,9 +133,11 @@ export function ProblemExplorer({
             </label>
             <select
               id={ids.status}
-              value={status}
+              value={statusFilter}
+              disabled={!tracking}
+              aria-describedby={tracking ? undefined : ids.statusNote}
               onChange={(event) => setStatus(event.target.value as ProblemStatus | "all")}
-              className={cn(fieldClass, "w-full md:w-auto")}
+              className={cn(fieldClass, "w-full disabled:opacity-50 md:w-auto")}
             >
               <option value="all">All</option>
               {(Object.keys(STATUS_LABEL) as ProblemStatus[]).map((key) => (
@@ -193,8 +201,14 @@ export function ProblemExplorer({
         <p role="status" className="font-mono text-sm font-semibold">
           Showing {visible.length} of {problems.length} problems
         </p>
-        <div className="flex items-center gap-3">
-          <DemoTag>Progress is mock data</DemoTag>
+        <div className="flex flex-wrap items-center gap-3">
+          <p id={ids.statusNote} className="font-mono text-xs text-muted">
+            {progress.state === "signed-out"
+              ? "Sign in to track progress."
+              : progress.state === "error"
+                ? "Progress could not be loaded."
+                : "Progress records once real judging launches."}
+          </p>
           {filtersActive ? (
             <button
               type="button"
@@ -253,7 +267,9 @@ export function ProblemExplorer({
                       <Clock aria-hidden="true" className="size-3.5" />
                       {problem.estimatedMinutes}m
                     </span>
-                    <ProblemStatusIndicator status={problem.status} className="sm:w-28 sm:justify-end" />
+                    {tracking ? (
+                      <ProblemStatusIndicator status={statusOf(problem.slug)} className="sm:w-28 sm:justify-end" />
+                    ) : null}
                   </div>
                 </Link>
               </motion.li>

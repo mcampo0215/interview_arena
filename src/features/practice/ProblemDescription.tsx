@@ -2,8 +2,8 @@ import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Lightbulb } from "lucide-react";
 import { Badge, DifficultyBadge } from "@/components/ui/Badge";
 import { RichText } from "@/components/ui/RichText";
-import type { Problem, ProblemSummary } from "@/types";
-import { ProblemStatusIndicator } from "./ProblemStatusIndicator";
+import type { ProblemContent, ProblemSummary } from "@/types";
+import { ProblemProgressStatus } from "./ProgressStatus";
 
 const sectionTitle = "font-mono text-xs font-bold uppercase tracking-[0.2em] text-muted";
 
@@ -13,10 +13,10 @@ export function ProblemDescription({
   next,
   context = "practice",
 }: {
-  problem: Problem;
+  problem: ProblemContent;
   previous?: ProblemSummary;
   next?: ProblemSummary;
-  /** Duels hide practice navigation and the demo player's progress status. */
+  /** Duels hide practice navigation and the player's progress status. */
   context?: "practice" | "duel";
 }) {
   const practice = context === "practice";
@@ -62,7 +62,7 @@ export function ProblemDescription({
           <span className="inline-flex items-center gap-1 font-mono text-xs text-muted">
             <Clock aria-hidden="true" className="size-3.5" />~{problem.estimatedMinutes} min
           </span>
-          {practice ? <ProblemStatusIndicator status={problem.status} className="ml-auto" /> : null}
+          {practice ? <ProblemProgressStatus slug={problem.slug} className="ml-auto" /> : null}
         </div>
       </header>
 

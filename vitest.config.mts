@@ -8,6 +8,7 @@ export default defineConfig({
     alias: {
       "@": root("./src"),
       "server-only": root("./tests/stubs/server-only.ts"),
+      "next/cache": root("./tests/stubs/next-cache.ts"),
     },
   },
   test: {

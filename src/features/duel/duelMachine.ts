@@ -1,6 +1,6 @@
 import { DEMO_OPPONENTS, DUEL_MINUTES, OPPONENT_SCRIPT } from "@/data/duel";
 import { PROBLEMS } from "@/data/problems";
-import type { DemoOpponent, Difficulty, Problem } from "@/types";
+import type { DemoOpponent, Difficulty, ProblemContent } from "@/types";
 
 export type DuelPhase = "idle" | "searching" | "intro" | "active" | "results";
 export type EndReason = "submitted" | "timeout" | "forfeit";
@@ -65,7 +65,7 @@ export const initialDuelState: DuelState = {
 };
 
 export interface MatchSetup {
-  problem: Problem;
+  problem: ProblemContent;
   opponent: DemoOpponent;
   durationSec: number;
   opponentFinishSec: number;

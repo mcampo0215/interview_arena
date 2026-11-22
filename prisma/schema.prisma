@@ -24,6 +24,7 @@ model User {
   sessions      Session[]
   accounts      Account[]
   profile       Profile?
+  progress      UserProblemProgress[]
 
   @@map("user")
 }
@@ -102,4 +103,88 @@ model Profile {
   updatedAt   DateTime    @updatedAt
 
   @@map("profile")
+}
+
+enum Difficulty {
+  Easy
+  Medium
+  Hard
+}
+
+/// Public problem content plus judge configuration. Seeded from src/data/problems.ts and judge/suites.
+model Problem {
+  id               String                @id @default(cuid())
+  slug             String                @unique
+  /// Catalog display order.
+  ordinal          Int                   @unique
+  title            String
+  topic            String
+  difficulty       Difficulty
+  estimatedMinutes Int
+  summary          String
+  statement        String[]
+  constraints      String[]
+  hints            String[]
+  starterCode      String
+  /// Python function the judge calls, plus how to decode arguments and compare output.
+  entryPoint       String
+  argOrder         String[]
+  argTypes         Json
+  returnType       String
+  comparator       Json
+  timeLimitMs      Int
+  memoryLimitMb    Int
+  /// sha256 of the authored suite; changes whenever tests or judge settings change.
+  suiteHash        String
+  isActive         Boolean               @default(true)
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+  testCases        TestCase[]
+  progress         UserProblemProgress[]
+
+  @@index([isActive, ordinal])
+  @@map("problem")
+}
+
+/// Judge test cases. Rows with isSample = false are hidden and must never be sent to clients.
+model TestCase {
+  id              String  @id @default(cuid())
+  problemId       String
+  problem         Problem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  ordinal         Int
+  isSample        Boolean
+  args            Json
+  expected        Json
+  /// Display strings exist only for public samples.
+  displayInput    String?
+  displayExpected String?
+  explanation     String?
+
+  @@unique([problemId, ordinal])
+  @@index([problemId, isSample])
+  @@map("test_case")
+}
+
+enum ProgressStatus {
+  attempted
+  solved
+}
+
+/// Per-user progress. Written only by the server (judge results from Phase 3); solved never downgrades.
+model UserProblemProgress {
+  userId           String
+  user             User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problemId        String
+  problem          Problem        @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  status           ProgressStatus
+  attempts         Int            @default(0)
+  /// Submission that first solved the problem (foreign key added with submissions in Phase 3).
+  bestSubmissionId String?
+  solvedAt         DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@id([userId, problemId])
+  @@index([userId, updatedAt])
+  @@map("user_problem_progress")
 }

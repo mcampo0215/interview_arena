@@ -43,6 +43,9 @@ yarn-error.log*
 # generated Prisma client (prisma generate)
 /src/generated/
 
+# python bytecode (judge authoring tools)
+__pycache__/
+
 # local-only markdown (specs, handoff notes, agent files); only the root README is tracked
 *.md
 !/README.md

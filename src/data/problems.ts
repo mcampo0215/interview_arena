@@ -1,6 +1,9 @@
-import type { Difficulty, Problem, ProblemSummary, Topic } from "@/types";
+import type { Difficulty, ProblemContent, Topic } from "@/types";
 
-// Original practice problems written for this prototype. Expected outputs were worked by hand.
+// Original practice problems written for InterviewArena. This is the authored public content: the database
+// seed (prisma/seed.ts) loads it together with the judge suites in judge/suites, and the practice pages read
+// the seeded database. Duel, coach, and home demos still read this module directly until their backend phases.
+// Sample inputs and outputs here must match the structured samples in judge/suites (checked by the seed and tests).
 
 const TREE_NODE = `class TreeNode:
     def __init__(self, val: int = 0, left: "Optional[TreeNode]" = None, right: "Optional[TreeNode]" = None):
@@ -8,13 +11,12 @@ const TREE_NODE = `class TreeNode:
         self.left = left
         self.right = right`;
 
-export const PROBLEMS: readonly Problem[] = [
+export const PROBLEMS: readonly ProblemContent[] = [
   {
     slug: "ticket-pair-budget",
     title: "Ticket Pair Budget",
     topic: "Hash Maps",
     difficulty: "Easy",
-    status: "solved",
     estimatedMinutes: 10,
     summary: "Find the two tickets whose prices add up exactly to your budget.",
     statement: [
@@ -27,7 +29,6 @@ export const PROBLEMS: readonly Problem[] = [
     ],
     constraints: ["2 ≤ len(prices) ≤ 10⁵", "1 ≤ prices[i] ≤ 10⁹", "Exactly one pair sums to budget."],
     hints: ["For each price, which partner price would complete the budget?", "A dictionary from price to index answers that in O(1)."],
-    hiddenTestCount: 24,
     starterCode: `from typing import List
 
 
@@ -40,7 +41,6 @@ def ticket_pair(prices: List[int], budget: int) -> List[int]:
     title: "Balance Point Index",
     topic: "Arrays",
     difficulty: "Easy",
-    status: "solved",
     estimatedMinutes: 10,
     summary: "Locate the index where the left and right sums are equal.",
     statement: [
@@ -53,7 +53,6 @@ def ticket_pair(prices: List[int], budget: int) -> List[int]:
     ],
     constraints: ["1 ≤ len(nums) ≤ 10⁴", "-1000 ≤ nums[i] ≤ 1000"],
     hints: ["Compute the total once.", "Track a running left sum; the right sum is total − left − nums[i]."],
-    hiddenTestCount: 20,
     starterCode: `from typing import List
 
 
@@ -66,7 +65,6 @@ def balance_point(nums: List[int]) -> int:
     title: "Mirror Handle Check",
     topic: "Two Pointers",
     difficulty: "Easy",
-    status: "attempted",
     estimatedMinutes: 10,
     summary: "Decide whether a player handle reads the same in both directions.",
     statement: [
@@ -79,7 +77,6 @@ def balance_point(nums: List[int]) -> int:
     ],
     constraints: ["1 ≤ len(handle) ≤ 2 × 10⁵", "handle contains printable ASCII characters."],
     hints: ["Walk one pointer from each end, skipping characters that are not alphanumeric."],
-    hiddenTestCount: 22,
     starterCode: `def is_mirror_handle(handle: str) -> bool:
     pass
 `,
@@ -89,7 +86,6 @@ def balance_point(nums: List[int]) -> int:
     title: "Closest Pair Sum",
     topic: "Two Pointers",
     difficulty: "Medium",
-    status: "todo",
     estimatedMinutes: 20,
     summary: "In a sorted list, find the pair sum nearest to a target.",
     statement: [
@@ -106,7 +102,6 @@ def balance_point(nums: List[int]) -> int:
     ],
     constraints: ["2 ≤ len(nums) ≤ 10⁵", "nums is sorted ascending", "-10⁶ ≤ nums[i], target ≤ 10⁶"],
     hints: ["Start with pointers at both ends.", "Move the pointer that brings the sum toward the target."],
-    hiddenTestCount: 28,
     starterCode: `from typing import List
 
 
@@ -119,7 +114,6 @@ def closest_pair_sum(nums: List[int], target: int) -> int:
     title: "Window of Distinct Tags",
     topic: "Sliding Window",
     difficulty: "Medium",
-    status: "attempted",
     estimatedMinutes: 20,
     summary: "Longest stretch of tags using at most k distinct values.",
     statement: [
@@ -131,7 +125,6 @@ def closest_pair_sum(nums: List[int], target: int) -> int:
     ],
     constraints: ["1 ≤ len(tags) ≤ 10⁵", "1 ≤ k ≤ 26", "tags contains lowercase English letters."],
     hints: ["Grow the window to the right; shrink from the left whenever it holds more than k distinct tags.", "Keep counts in a dictionary."],
-    hiddenTestCount: 30,
     starterCode: `def longest_tag_window(tags: str, k: int) -> int:
     pass
 `,
@@ -141,7 +134,6 @@ def closest_pair_sum(nums: List[int], target: int) -> int:
     title: "Shortest Sprint Window",
     topic: "Sliding Window",
     difficulty: "Medium",
-    status: "todo",
     estimatedMinutes: 20,
     summary: "Smallest run of consecutive laps that reaches a distance goal.",
     statement: [
@@ -154,7 +146,6 @@ def closest_pair_sum(nums: List[int], target: int) -> int:
     ],
     constraints: ["1 ≤ len(distances) ≤ 10⁵", "1 ≤ distances[i] ≤ 10⁴", "1 ≤ target ≤ 10⁹"],
     hints: ["Because values are positive, shrinking the window always lowers the sum."],
-    hiddenTestCount: 26,
     starterCode: `from typing import List
 
 
@@ -167,7 +158,6 @@ def shortest_sprint(distances: List[int], target: int) -> int:
     title: "Max Reading per Window",
     topic: "Sliding Window",
     difficulty: "Hard",
-    status: "todo",
     estimatedMinutes: 35,
     summary: "Report the maximum sensor reading in every window of size k.",
     statement: [
@@ -184,7 +174,6 @@ def shortest_sprint(distances: List[int], target: int) -> int:
     ],
     constraints: ["1 ≤ k ≤ len(readings) ≤ 10⁵", "-10⁴ ≤ readings[i] ≤ 10⁴"],
     hints: ["Keep a deque of indices whose readings are in decreasing order.", "Drop indices that fall out of the window from the front."],
-    hiddenTestCount: 32,
     starterCode: `from typing import List
 
 
@@ -197,7 +186,6 @@ def window_maxima(readings: List[int], k: int) -> List[int]:
     title: "Balanced Bracket Runs",
     topic: "Stacks",
     difficulty: "Easy",
-    status: "solved",
     estimatedMinutes: 10,
     summary: "Validate that every bracket closes in the right order.",
     statement: [
@@ -209,7 +197,6 @@ def window_maxima(readings: List[int], k: int) -> List[int]:
     ],
     constraints: ["1 ≤ len(s) ≤ 10⁴"],
     hints: ["Push openers onto a stack; each closer must match the top."],
-    hiddenTestCount: 18,
     starterCode: `def is_balanced(s: str) -> bool:
     pass
 `,
@@ -219,7 +206,6 @@ def window_maxima(readings: List[int], k: int) -> List[int]:
     title: "Next Warmer Reading",
     topic: "Stacks",
     difficulty: "Medium",
-    status: "attempted",
     estimatedMinutes: 20,
     summary: "For each day, count the days until a warmer temperature.",
     statement: [
@@ -232,7 +218,6 @@ def window_maxima(readings: List[int], k: int) -> List[int]:
     ],
     constraints: ["1 ≤ len(temps) ≤ 10⁵", "-50 ≤ temps[i] ≤ 60"],
     hints: ["A stack of unresolved day indices with decreasing temperatures resolves each day exactly once."],
-    hiddenTestCount: 26,
     starterCode: `from typing import List
 
 
@@ -245,7 +230,6 @@ def days_until_warmer(temps: List[int]) -> List[int]:
     title: "Rotated Checkpoint Search",
     topic: "Binary Search",
     difficulty: "Medium",
-    status: "todo",
     estimatedMinutes: 20,
     summary:
       "A sorted list of race checkpoints was rotated at an unknown pivot. Find a target checkpoint in logarithmic time.",
@@ -259,7 +243,6 @@ def days_until_warmer(temps: List[int]) -> List[int]:
     ],
     constraints: ["1 ≤ len(checkpoints) ≤ 5000", "All values are distinct.", "-10⁴ ≤ checkpoints[i], target ≤ 10⁴"],
     hints: ["At every midpoint, at least one half is sorted.", "Check whether the target lies inside the sorted half."],
-    hiddenTestCount: 28,
     starterCode: `from typing import List
 
 
@@ -272,7 +255,6 @@ def find_checkpoint(checkpoints: List[int], target: int) -> int:
     title: "Minimum Shipping Capacity",
     topic: "Binary Search",
     difficulty: "Medium",
-    status: "todo",
     estimatedMinutes: 25,
     summary: "Find the smallest truck capacity that ships every crate on time.",
     statement: [
@@ -289,7 +271,6 @@ def find_checkpoint(checkpoints: List[int], target: int) -> int:
     ],
     constraints: ["1 ≤ days ≤ len(weights) ≤ 5 × 10⁴", "1 ≤ weights[i] ≤ 500"],
     hints: ["The answer lies between max(weights) and sum(weights).", "Binary search on capacity with a greedy day counter."],
-    hiddenTestCount: 30,
     starterCode: `from typing import List
 
 
@@ -302,7 +283,6 @@ def min_capacity(weights: List[int], days: int) -> int:
     title: "Tree Level Averages",
     topic: "Trees",
     difficulty: "Easy",
-    status: "solved",
     estimatedMinutes: 15,
     summary: "Average the node values on each level of a binary tree.",
     statement: [
@@ -315,7 +295,6 @@ def min_capacity(weights: List[int], days: int) -> int:
     ],
     constraints: ["1 ≤ number of nodes ≤ 10⁴", "-2³¹ ≤ node.val ≤ 2³¹ − 1"],
     hints: ["Breadth-first search processes one level at a time."],
-    hiddenTestCount: 20,
     starterCode: `from typing import List, Optional
 
 
@@ -331,7 +310,6 @@ def level_averages(root: Optional[TreeNode]) -> List[float]:
     title: "Lowest Shared Ancestor (BST)",
     topic: "Trees",
     difficulty: "Medium",
-    status: "todo",
     estimatedMinutes: 20,
     summary: "Find the deepest node above two values in a binary search tree.",
     statement: [
@@ -344,7 +322,6 @@ def level_averages(root: Optional[TreeNode]) -> List[float]:
     ],
     constraints: ["2 ≤ number of nodes ≤ 10⁵", "All values are unique.", "p ≠ q and both exist in the tree."],
     hints: ["If both values are smaller than the node, the answer is in the left subtree."],
-    hiddenTestCount: 22,
     starterCode: `from typing import Optional
 
 
@@ -360,7 +337,6 @@ def lowest_shared_ancestor(root: Optional[TreeNode], p: int, q: int) -> int:
     title: "Island Patrol Count",
     topic: "Graphs",
     difficulty: "Medium",
-    status: "attempted",
     estimatedMinutes: 25,
     summary: "Count the separate islands on a patrol map.",
     statement: [
@@ -373,7 +349,6 @@ def lowest_shared_ancestor(root: Optional[TreeNode], p: int, q: int) -> int:
     ],
     constraints: ["1 ≤ rows, cols ≤ 300", 'Each cell is "0" or "1".'],
     hints: ["Every unvisited land cell starts a new island; flood-fill it with BFS or DFS."],
-    hiddenTestCount: 26,
     starterCode: `from typing import List
 
 
@@ -386,7 +361,6 @@ def count_islands(grid: List[str]) -> int:
     title: "Course Unlock Order",
     topic: "Graphs",
     difficulty: "Hard",
-    status: "todo",
     estimatedMinutes: 35,
     summary: "Order training modules so every prerequisite comes first.",
     statement: [
@@ -399,7 +373,6 @@ def count_islands(grid: List[str]) -> int:
     ],
     constraints: ["1 ≤ n ≤ 2000", "0 ≤ len(prereqs) ≤ 5000", "0 ≤ a, b < n"],
     hints: ["Track in-degrees.", "A min-heap of available modules enforces the smallest-label rule."],
-    hiddenTestCount: 34,
     starterCode: `from typing import List
 
 
@@ -412,7 +385,6 @@ def unlock_order(n: int, prereqs: List[List[int]]) -> List[int]:
     title: "Stair Sprint Ways",
     topic: "Dynamic Programming",
     difficulty: "Easy",
-    status: "solved",
     estimatedMinutes: 10,
     summary: "Count the ways to climb stairs taking 1, 2, or 3 steps.",
     statement: ["You climb a staircase of `n` steps, taking 1, 2, or 3 steps at a time. Return the number of distinct ways to reach the top."],
@@ -422,7 +394,6 @@ def unlock_order(n: int, prereqs: List[List[int]]) -> List[int]:
     ],
     constraints: ["1 ≤ n ≤ 35"],
     hints: ["ways(n) = ways(n − 1) + ways(n − 2) + ways(n − 3)."],
-    hiddenTestCount: 16,
     starterCode: `def stair_ways(n: int) -> int:
     pass
 `,
@@ -432,7 +403,6 @@ def unlock_order(n: int, prereqs: List[List[int]]) -> List[int]:
     title: "Fewest Tokens",
     topic: "Dynamic Programming",
     difficulty: "Medium",
-    status: "attempted",
     estimatedMinutes: 25,
     summary: "Pay an exact amount with the fewest arcade tokens.",
     statement: [
@@ -445,7 +415,6 @@ def unlock_order(n: int, prereqs: List[List[int]]) -> List[int]:
     ],
     constraints: ["1 ≤ len(tokens) ≤ 12", "1 ≤ tokens[i] ≤ 2³¹ − 1", "0 ≤ amount ≤ 10⁴"],
     hints: ["Build best[x] for every x from 0 to amount."],
-    hiddenTestCount: 28,
     starterCode: `from typing import List
 
 
@@ -458,7 +427,6 @@ def fewest_tokens(tokens: List[int], amount: int) -> int:
     title: "Handle Edit Distance",
     topic: "Dynamic Programming",
     difficulty: "Hard",
-    status: "todo",
     estimatedMinutes: 35,
     summary: "Minimum single-character edits to turn one handle into another.",
     statement: [
@@ -471,7 +439,6 @@ def fewest_tokens(tokens: List[int], amount: int) -> int:
     ],
     constraints: ["0 ≤ len(source), len(target) ≤ 500", "Both strings contain lowercase English letters."],
     hints: ["dp[i][j] = edits to turn the first i chars of source into the first j chars of target."],
-    hiddenTestCount: 36,
     starterCode: `def edit_distance(source: str, target: str) -> int:
     pass
 `,
@@ -494,19 +461,6 @@ export const DIFFICULTIES: readonly Difficulty[] = ["Easy", "Medium", "Hard"];
 
 export const FEATURED_PROBLEM_SLUG = "rotated-checkpoint-search";
 
-export function getProblem(slug: string): Problem | undefined {
+export function getProblem(slug: string): ProblemContent | undefined {
   return PROBLEMS.find((problem) => problem.slug === slug);
-}
-
-export function getAdjacentProblems(slug: string): { previous?: ProblemSummary; next?: ProblemSummary } {
-  const index = PROBLEMS.findIndex((problem) => problem.slug === slug);
-  return {
-    previous: index > 0 ? toSummary(PROBLEMS[index - 1]) : undefined,
-    next: index >= 0 && index < PROBLEMS.length - 1 ? toSummary(PROBLEMS[index + 1]) : undefined,
-  };
-}
-
-export function toSummary(problem: Problem): ProblemSummary {
-  const { slug, title, topic, difficulty, status, estimatedMinutes, summary } = problem;
-  return { slug, title, topic, difficulty, status, estimatedMinutes, summary };
 }
