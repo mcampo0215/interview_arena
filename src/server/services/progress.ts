@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/server/db/client";
 import type { ProgressEntryDTO } from "@/types/api";
 
@@ -26,11 +27,12 @@ export async function recordJudgedSubmit(
   userId: string,
   problemId: string,
   result: { accepted: boolean; submissionId?: string },
+  tx: Prisma.TransactionClient = prisma,
 ): Promise<void> {
   const status = result.accepted ? "solved" : "attempted";
   const solvedAt = result.accepted ? new Date() : null;
   const submissionId = result.accepted ? (result.submissionId ?? null) : null;
-  await prisma.$executeRaw`
+  await tx.$executeRaw`
     INSERT INTO "user_problem_progress" ("userId", "problemId", "status", "attempts", "bestSubmissionId", "solvedAt", "createdAt", "updatedAt")
     VALUES (${userId}, ${problemId}, ${status}::"ProgressStatus", 1, ${submissionId}, ${solvedAt}, now(), now())
     ON CONFLICT ("userId", "problemId") DO UPDATE SET

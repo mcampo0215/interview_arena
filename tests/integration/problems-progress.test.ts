@@ -23,6 +23,13 @@ async function problemId(slug: string) {
   return (await prisma.problem.findUniqueOrThrow({ where: { slug }, select: { id: true } })).id;
 }
 
+async function judgedFixture(userId: string, problemId: string, id: string) {
+  const problem = await prisma.problem.findUniqueOrThrow({ where: { id: problemId } });
+  await prisma.submission.create({ data: { id, userId, problemId, suiteHash: problem.suiteHash,
+    mode: "submit", idempotencyKey: id, requestHash: id, runtimeVersion: "fixture", policyVersion: "fixture",
+    status: "done", verdict: "accepted", finishedAt: new Date() } });
+}
+
 describe("catalog seed", () => {
   it("stores all 18 problems in authored order with sample and hidden cases", async () => {
     const problems = await prisma.problem.findMany({ orderBy: { ordinal: "asc" }, select: { slug: true } });
@@ -137,6 +144,7 @@ describe("GET /api/v1/me/progress", () => {
 
     const ticket = await problemId("ticket-pair-budget");
     await recordJudgedSubmit(adaId, ticket, { accepted: false });
+    await judgedFixture(adaId, ticket, "sub-1");
     await recordJudgedSubmit(adaId, ticket, { accepted: true, submissionId: "sub-1" });
     await recordJudgedSubmit(adaId, ticket, { accepted: false });
     await recordJudgedSubmit(adaId, await problemId("fewest-tokens"), { accepted: false });
@@ -160,6 +168,7 @@ describe("GET /api/v1/me/progress", () => {
     const adaId = (await prisma.user.findUniqueOrThrow({ where: { handle: "ada" } })).id;
     const ticket = await problemId("ticket-pair-budget");
 
+    for (const i of [0, 3, 6, 9]) await judgedFixture(adaId, ticket, `sub-${i}`);
     await Promise.all(
       Array.from({ length: 12 }, (_, i) =>
         recordJudgedSubmit(adaId, ticket, { accepted: i % 3 === 0, submissionId: `sub-${i}` }),

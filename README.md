@@ -3,7 +3,8 @@
 A competition-first software engineering interview practice platform. The frontend prototype is complete, and the backend is being built in phases.
 
 - **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
-- **Still simulated:** Run/Submit (no code is executed until the judge phase), players, matches, rankings, tournaments, and coaching.
+- **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
+- **Still simulated:** players, matches, rankings, tournaments, and coaching.
 
 The product and backend specifications are kept as local, untracked documents.
 
@@ -42,6 +43,39 @@ npm.cmd run judge:check  # verify committed suites match a fresh deterministic b
 - Tests switch `DATABASE_URL` to `TEST_DATABASE_URL`, apply migrations with `prisma migrate deploy`, seed the catalog, and truncate user tables between tests. They never touch the dev database.
 - `prebuild` also checks the database, because the practice pages are prerendered from the seeded catalog. The catalog is cached for an hour (`"use cache"`, tag `problems`); restart the server after reseeding.
 
+
+## Local Python judging
+
+The judge runs separately from Next.js. Windows orchestrates jobs using a dedicated PostgreSQL role; an unprivileged client calls a root-owned, fixed-protocol Unix socket broker in `InterviewArenaJudge`. Each case gets a fresh gVisor sandbox with no network, a read-only Python 3.14 runtime, no Windows/repository/credential mounts, and CPU, memory, process, scratch, file, and output limits. Expected answers and comparators stay outside submitted Python.
+
+System setup is explicit and owner-approved. Review `scripts/setup-judge-wsl.mjs`, `services/judge/setup/runtime-smoke.py`, `scripts/install-judge-broker.mjs`, and `scripts/configure-judge-db.mjs` before provisioning. Never substitute an unrestricted Python process if setup fails.
+
+After setup and migrations/seed:
+
+```powershell
+npm.cmd run judge:verify       # adversarial cases + all 561 sample/hidden cases through gVisor
+# Only after explicit approval of LOCAL activation:
+node scripts/activate-judge.mjs --approved-local-activation
+npm.cmd run judge:worker       # keep running in its own terminal
+# In another terminal:
+npm.cmd run dev                # http://localhost:3000; binds only to 127.0.0.1
+```
+
+- The worker requires `JUDGE_DATABASE_URL`, a separate least-privilege role. It cannot read auth/session tables, change suite snapshots, or enable the judge. Credentials live only in ignored `.env.local`.
+- The verification proof is local and ignored (`.judge/verification.json`). Runtime, comparator, suite, or verification changes invalidate activation. The broker rejects mismatched runtime requests before executing source.
+- New requests require an activated runtime and a worker heartbeat within 20 seconds. Missing infrastructure fails closed with 503. Default `dev` and `start` bind to loopback on port 3000; do not expose the judge publicly without another security/deployment review.
+- Run executes samples only. Submit executes samples and hidden cases. Only completed user Submit verdicts increment attempts; an accepted Submit solves the problem. Finalization and progress commit together once, even after worker retries.
+- Source is retained for `SOURCE_RETENTION_DAYS` (90 by default). While running, the worker purges expired source and sample diagnostic content at startup and each minute. Restart it after downtime so overdue cleanup runs.
+- New jobs are capped at 10/minute and 100/hour per account, 3 outstanding per account, and 100 outstanding globally. Only one worker holds the database execution slot; the private broker executes one case at a time.
+- Application PostgreSQL connections use UTC and judge timestamps use `timestamptz`. Initial queue readiness and accepted receipt time use the database clock to avoid Windows/WSL clock skew.
+- `npm.cmd test` runs deterministic API/queue tests. To also run actual gVisor/worker tests with two authenticated sessions:
+  ```powershell
+  $env:JUDGE_REAL_TESTS = "1"
+  npm.cmd test
+  Remove-Item Env:JUDGE_REAL_TESTS
+  ```
+  These tests use only the test database. `scripts/judge-browser-qa.mjs` separately uses two real Edge browser contexts against the running local app and deletes only its uniquely named QA accounts.
+
 ## Problems and judge suites
 
 - **Public content** (titles, statements, displayed samples, hints, starter code) is authored in [src/data/problems.ts](./src/data/problems.ts).
@@ -66,7 +100,7 @@ Backend: Better Auth 1.7 (email/password, database sessions, database-backed rat
 | --- | --- |
 | `/` | Kinetic hero (orbit radar, floating cards, simulated ticker with pause control), previews linking to each area |
 | `/practice` | 18 original problems from the database; search, topic, and difficulty filters and sorting; empty state. Signed in: your progress and a status filter. Signed out: a sign-in prompt |
-| `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, demo Run/Submit console |
+| `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, real Run/Submit console (requires the local judge worker) |
 | `/duel` | `idle → searching → intro → active → results` state machine; matchmaking overlay, versus intro, timer, scripted opponent, event feed, pause / timeout / forfeit / reset, simulated results |
 | `/tournaments` | Local registration and waitlist, animated 8-player bracket with step-through and replay |
 | `/rankings` | Demo leaderboard with podium, search, tier filter, sorting |
@@ -78,7 +112,7 @@ The header shows an account menu (profile, sign out) or a Sign in link; the mobi
 
 ## API
 
-All `/api/v1` responses are JSON with `cache-control: no-store` and an `x-request-id` header. Errors use `{ "error": { "code", "message", "requestId", "details?" } }`.
+All `/api/v1` responses are JSON with an `x-request-id` header. Private responses use `cache-control: no-store`; public problem responses are explicitly cacheable. Errors use `{ "error": { "code", "message", "requestId", "details?" } }`.
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -87,7 +121,9 @@ All `/api/v1` responses are JSON with `cache-control: no-store` and an `x-reques
 | `PATCH /api/v1/me` | Update `displayName`, `avatarColor`, or `showRating`. Requires a same-origin `Origin` header (`403` otherwise) and a JSON body of 16 KB or less. Unknown or server-owned fields such as `rating`, `handle`, or `userId` return `422` |
 | `GET /api/v1/problems` | Public catalog summaries. Optional `topic`, `difficulty`, `q` (≤ 64 chars), `limit` (1–50, default 50), opaque `cursor`. Unknown or repeated parameters return `422`. Publicly cacheable |
 | `GET /api/v1/problems/:slug` | Public statement, displayed samples, starter code, and `hiddenTestCount`. Never includes hidden cases, comparators, or judge settings. `404` for unknown slugs |
-| `GET /api/v1/me/progress` | The caller's per-problem status (`attempted`/`solved`), attempts, and solve time. Problems without an entry are not started. Progress is written only by the server (from the judge, starting in Phase 3) |
+| `POST /api/v1/submissions` | Signed in and same-origin. Strict `{slug,language:"python",code,mode:"run"\|"submit",idempotencyKey}`; source ≤32 KiB UTF-8, streamed body ≤64 KiB. New requests return 202; identical retries return the same ID; changed payload under a reused key returns 409. Quotas return 429 with Retry-After; unavailable/unverified judge returns 503 without queueing |
+| `GET /api/v1/submissions/:id` | Owner only; unknown or other users' IDs return 404. Returns queued/running/done, verdict, and bounded public-sample output. No source, hidden-case outputs, failing ordinal, pass counts, or timing |
+| `GET /api/v1/me/progress` | The caller's per-problem status (`attempted`/`solved`), attempts, and solve time. Problems without an entry are not started. Only finalized Submit verdicts update progress; Run and infrastructure failures never count |
 
 User identity always comes from the session cookie, never from the request body. Handles are permanent; attempts to change one through the auth API are rejected.
 
@@ -96,6 +132,7 @@ User identity always comes from the session cookie, never from the request body.
 ```text
 judge/            Python reference solutions, generators, comparators, and generated suites (never imported by src/)
 prisma/           schema.prisma, migrations, and the problem seed
+services/judge/   separate worker, fixed-policy broker, isolated entry point, security/calibration checks
 src/
   app/            routes, layout, global styles and theme tokens, error and 404 pages, API route handlers
   components/     layout (header, footer, theme toggle), ui primitives, motion pieces, editor
@@ -111,7 +148,7 @@ tests/            unit and integration tests (Vitest)
 
 ## What is simulated
 
-- **Code execution and judging:** Run/Submit never execute code. Consoles say "DEMO RESULT — code not executed", and nothing is stored or counted toward progress. The hidden-test counts shown are the real sizes of the seeded suites.
+- **Code execution and judging are real when the local verified judge is active.** An inactive or unhealthy judge returns an explicit service error. There is no simulated fallback. The hidden-test counts are the real seeded suite sizes.
 - **Opponents:** duel opponents follow a deterministic script; results depend only on submission timing and are labeled simulated. Duels still read problems from the authored content module.
 - **Players, rankings, tournaments, coach, and profile history:** fictional data. Tournament registration, signed-out personalization, and editor drafts live in React state or Monaco's in-memory models and reset on reload.
 - **Email:** verification and password reset are not available until an email provider is chosen.
@@ -121,7 +158,7 @@ tests/            unit and integration tests (Vitest)
 | Frontend seam | Replace with |
 | --- | --- |
 | `data/problems.ts` | Done: problems, public APIs, and per-user progress (hidden suites stored server-side only) |
-| `Workspace.simulate()` and `ResultsConsole` | Submissions API plus a sandboxed judge; stream verdicts (accepted, wrong answer, time limit) via polling or WebSocket |
+| `Workspace` and `ResultsConsole` | Done: authenticated submissions, polling, actual verdicts and private progress. Monaco drafts remain in memory; request retries reuse the same idempotency key |
 | Monaco in-memory models (`CodeEditor.tsx`) | Optional per-user draft autosave |
 | `duelMachine.ts` searching / `MATCH_FOUND` | Matchmaking queue and room service |
 | `duelMachine.ts` `TICK` and opponent script | Server-authoritative clock and real-time room events (WebSocket) |
@@ -133,7 +170,7 @@ tests/            unit and integration tests (Vitest)
 
 ## QA status
 
-- `npm.cmd run lint`, `npm.cmd test` (107 tests), `npm.cmd run judge:check`, and `npm.cmd run build` (including the hidden-test leak scan) pass. Every page still prerenders, and the API routes are dynamic.
+- The Phase 3 checks cover lint, TypeScript, 124 deterministic tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
 - Frontend sweep (Phase 5) of 8 screens × 5 widths (360, 390, 768, 1024, 1440) × 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve. Re-run with the account pages included: no overflow or page errors at 360–1440 px in both themes.
 - Computed WCAG AA text contrast passes on every screen and duel state in both themes (the spec's secondary gray was darkened slightly from `#70746C` to `#666A62` to reach 4.5:1).
 - Keyboard: skip link first, visible focus on every stop, focus-trapped matchmaking dialog with Escape, Escape-closable mobile and account menus.
@@ -141,7 +178,7 @@ tests/            unit and integration tests (Vitest)
 
 ## Known limitations
 
-- `npm audit` reports 2 low-severity advisories in `dompurify`, pinned by `monaco-editor@0.57.0`. `npm audit fix` would downgrade Monaco without fixing them.
+- The refreshed `npm audit` reports 2 low-severity affected packages (`dompurify` and `monaco-editor`), with five underlying DOMPurify advisory entries. No automatic fixes or dependency upgrades were applied; review remediation separately.
 - `npm audit` reports 3 high-severity ReDoS advisories in `effect`, pulled in by the `prisma` CLI's config loader. The CLI runs only at development and build time and is not part of the app's runtime. Accepted for local development; recheck before any deployment.
 - Rate limits key on `x-forwarded-for`. That is only trustworthy behind a proxy that sets it, so it must be configured before deployment. The general limit (100 requests/minute per IP) also covers the session check that runs on every full page load. Rapid automated browsing can hit it; the UI then shows the signed-out state.
 - An unknown `/practice/<slug>` renders the 404 page but returns HTTP 200, a side effect of streaming the workspace inside Suspense under Cache Components.

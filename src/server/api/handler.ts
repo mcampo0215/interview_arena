@@ -36,7 +36,9 @@ function errorResponse(error: ApiError, requestId: string): Response {
   const body: ApiErrorBody = {
     error: { code: error.code, message: error.message, requestId, ...(error.details ? { details: error.details } : {}) },
   };
-  return json(body, requestId, error.status);
+  const response = json(body, requestId, error.status);
+  if (error.status === 429 || error.status === 503) response.headers.set("retry-after", "60");
+  return response;
 }
 
 type Handler<Route> = (request: Request, context: { requestId: string }, route: Route) => Promise<Response>;
@@ -55,9 +57,9 @@ export function withApi<Route = unknown>(handler: Handler<Route>): (request: Req
         console.error(`[api] ${requestId} database unavailable (is WSL/PostgreSQL running?)`);
         return errorResponse(new ApiError(503, "service_unavailable", "The service is temporarily unavailable."), requestId);
       }
-      // Log the error type only in production; messages can contain user input. Local development gets the stack.
+      // Error types only; diagnostic messages can contain submitted source.
       console.error(`[api] ${requestId} unhandled ${error instanceof Error ? error.name : typeof error}`);
-      if (process.env.NODE_ENV !== "production") console.error(error);
+      // Never log raw errors: database diagnostics can include submitted source.
       return errorResponse(new ApiError(500, "internal_error", "Something went wrong."), requestId);
     }
   };
@@ -77,14 +79,31 @@ export async function requireUser(request: Request): Promise<{ id: string }> {
   return { id: session.user.id };
 }
 
-export async function parseJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
+export async function parseJson<T>(request: Request, schema: ZodType<T>, maxBytes = MAX_JSON_BYTES): Promise<T> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     throw new ApiError(415, "unsupported_media_type", "Send a JSON body.");
   }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_JSON_BYTES) {
-    throw new ApiError(413, "payload_too_large", "Request body is too large.");
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        size += part.value.byteLength;
+        if (size > maxBytes) {
+          await reader.cancel();
+          throw new ApiError(413, "payload_too_large", "Request body is too large.");
+        }
+        chunks.push(part.value);
+      }
+    } finally { reader.releaseLock(); }
   }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  const text = new TextDecoder().decode(bytes);
   let raw: unknown;
   try {
     raw = JSON.parse(text);

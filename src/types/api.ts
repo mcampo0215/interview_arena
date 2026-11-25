@@ -4,6 +4,8 @@ import type { Problem, ProblemStatus, ProblemSummary, RankTier } from "@/types";
 // Versioned transport types for /api/v1. Kept separate from database models and UI mock types.
 
 export type ApiErrorCode =
+  | "conflict"
+  | "rate_limited"
   | "bad_request"
   | "unauthenticated"
   | "forbidden_origin"

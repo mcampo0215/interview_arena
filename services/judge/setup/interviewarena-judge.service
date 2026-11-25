@@ -1,0 +1,19 @@
+[Unit]
+Description=InterviewArena fixed-policy gVisor judge broker
+After=local-fs.target
+[Service]
+Type=simple
+User=root
+Delegate=cpu memory pids
+Environment=WSL_DISTRO_NAME=InterviewArenaJudge
+ExecStart=/usr/bin/python3 -B /opt/interviewarena-judge/broker.py
+Restart=no
+UMask=0077
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectHome=yes
+KillMode=control-group
+TimeoutStopSec=10
+[Install]
+WantedBy=multi-user.target
+

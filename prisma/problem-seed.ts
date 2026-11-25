@@ -119,6 +119,10 @@ export async function seedProblems(prisma: PrismaClient): Promise<{ upserted: nu
           update: { ...data, suiteHash: suite.suiteHash },
           select: { id: true },
         });
+        await tx.judgeSuite.createMany({
+          data: [{ hash: suite.suiteHash, problemId: problem.id, payload: suite }],
+          skipDuplicates: true,
+        });
         if (existing && existing.suiteHash === suite.suiteHash && existing._count.testCases === expectedCount) continue;
 
         suitesRewritten += 1;

@@ -25,6 +25,7 @@ model User {
   accounts      Account[]
   profile       Profile?
   progress      UserProblemProgress[]
+  submissions   Submission[]
 
   @@map("user")
 }
@@ -142,6 +143,8 @@ model Problem {
   testCases        TestCase[]
   progress         UserProblemProgress[]
 
+  submissions      Submission[]
+
   @@index([isActive, ordinal])
   @@map("problem")
 }
@@ -180,6 +183,7 @@ model UserProblemProgress {
   attempts         Int            @default(0)
   /// Submission that first solved the problem (foreign key added with submissions in Phase 3).
   bestSubmissionId String?
+  bestSubmission Submission? @relation("BestSubmission", fields: [bestSubmissionId, userId, problemId], references: [id, userId, problemId], onDelete: NoAction, onUpdate: NoAction, map: "progress_submission_owner_problem_fkey")
   solvedAt         DateTime?
   createdAt        DateTime       @default(now())
   updatedAt        DateTime       @updatedAt
@@ -187,4 +191,85 @@ model UserProblemProgress {
   @@id([userId, problemId])
   @@index([userId, updatedAt])
   @@map("user_problem_progress")
+}
+
+
+
+/// Immutable private suite snapshot. Never selected by public catalog services.
+model JudgeSuite {
+  hash        String @id
+  problemId   String
+  payload     Json
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  submissions Submission[]
+  @@map("judge_suite")
+}
+model Submission {
+  id              String @id @default(uuid())
+  userId          String
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  problemId       String
+  problem         Problem @relation(fields: [problemId], references: [id])
+  suiteHash       String
+  suite           JudgeSuite @relation(fields: [suiteHash], references: [hash])
+  mode            String
+  language        String @default("python")
+  idempotencyKey  String
+  requestHash     String
+  runtimeVersion  String
+  policyVersion   String
+  status          String @default("queued")
+  verdict         String?
+  receivedAt      DateTime @default(now()) @db.Timestamptz(3)
+  startedAt       DateTime? @db.Timestamptz(3)
+  finishedAt      DateTime? @db.Timestamptz(3)
+  source          SubmissionSource?
+  job             SubmissionJob?
+  samples         SubmissionSampleResult[]
+  bestProgress    UserProblemProgress[] @relation("BestSubmission")
+  @@unique([userId, idempotencyKey])
+  @@unique([id, userId, problemId])
+  @@index([userId, receivedAt])
+  @@index([status, receivedAt])
+  @@map("submission")
+}
+model SubmissionSource {
+  submissionId String @id
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  code         String
+  expiresAt    DateTime @db.Timestamptz(3)
+  @@index([expiresAt])
+  @@map("submission_source")
+}
+model SubmissionJob {
+  submissionId String @id
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  availableAt  DateTime @default(now()) @db.Timestamptz(3)
+  attempts     Int @default(0)
+  leaseToken   String?
+  leaseUntil   DateTime? @db.Timestamptz(3)
+  completedAt  DateTime? @db.Timestamptz(3)
+  @@index([completedAt, availableAt])
+  @@map("submission_job")
+}
+model SubmissionSampleResult {
+  submissionId String
+  submission   Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  ordinal      Int
+  outcome      String
+  actual       String?
+  diagnostic   String?
+  stdout       String?
+  stderr       String?
+  @@id([submissionId, ordinal])
+  @@map("submission_sample_result")
+}
+/// Singleton local gate. Disabled until verified runtime explicitly activated.
+model JudgeControl {
+  id             String @id @default("local")
+  enabled        Boolean @default(false)
+  runtimeVersion String
+  policyVersion  String
+  heartbeatAt    DateTime? @db.Timestamptz(3)
+  @@map("judge_control")
 }

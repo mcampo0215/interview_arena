@@ -53,3 +53,7 @@ __pycache__/
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+
+# Local judge verification metadata (no source or hidden test payloads)
+/.judge/

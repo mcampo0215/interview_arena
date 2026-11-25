@@ -7,7 +7,8 @@ import { LazyCodeEditor } from "@/components/editor/LazyCodeEditor";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { TestCase } from "@/types";
-import { PENDING_MS, ResultsConsole, type ConsoleState } from "./ResultsConsole";
+import { ResultsConsole } from "./ResultsConsole";
+import { useSubmission } from "@/hooks/useSubmission";
 
 export function Workspace({
   slug,
@@ -26,35 +27,23 @@ export function Workspace({
 }) {
   const [code, setCode] = useState(starterCode);
   const [draftRestored, setDraftRestored] = useState(false);
-  const [consoleState, setConsoleState] = useState<ConsoleState>({ kind: "idle" });
+  const judge = useSubmission(slug);
+  const consoleState = judge.state;
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const attempts = useRef({ run: 0, submit: 0 });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<EditorInstance | null>(null);
   const languageId = useId();
 
   const edited = code !== starterCode;
-  const pending = consoleState.kind === "pending";
-
-  useEffect(() => {
-    return () => {
-      if (timer.current) clearTimeout(timer.current);
-    };
-  }, []);
+  const pending = consoleState.kind === "pending" || judge.authPending;
 
   useEffect(() => {
     if (confirmingReset) keepEditingRef.current?.focus();
   }, [confirmingReset]);
 
-  function simulate(action: "run" | "submit") {
-    if (timer.current) clearTimeout(timer.current);
-    setConsoleState({ kind: "pending", action });
-    timer.current = setTimeout(() => {
-      attempts.current[action] += 1;
-      setConsoleState({ kind: action, attempt: attempts.current[action] });
-      timer.current = null;
-    }, PENDING_MS[action]);
+  function send(action: "run" | "submit") {
+    const latest = editorRef.current?.getModel()?.getValue() ?? code;
+    judge.submit(action, latest);
   }
 
   function resetCode() {
@@ -117,11 +106,11 @@ export function Workspace({
               <RotateCcw aria-hidden="true" className="size-4" />
               <span className="hidden sm:inline">Reset</span>
             </Button>
-            <Button variant="inverse" onClick={() => simulate("run")} disabled={pending}>
+            <Button variant="inverse" onClick={() => send("run")} disabled={pending}>
               <Play aria-hidden="true" className="size-4" />
               Run
             </Button>
-            <Button variant="accent" onClick={() => simulate("submit")} disabled={pending}>
+            <Button variant="accent" onClick={() => send("submit")} disabled={pending}>
               <Send aria-hidden="true" className="size-4" />
               Submit
             </Button>
@@ -179,7 +168,8 @@ export function Workspace({
             state={consoleState}
             sampleTests={sampleTests}
             hiddenTestCount={hiddenTestCount}
-            onClear={() => setConsoleState({ kind: "idle" })}
+            onClear={judge.clear}
+            onRetry={judge.retry}
           />
         </div>
       </section>

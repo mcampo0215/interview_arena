@@ -1,0 +1,9 @@
+ALTER TABLE "judge_suite" ALTER COLUMN "createdAt" TYPE TIMESTAMPTZ(3) USING "createdAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission" ALTER COLUMN "receivedAt" TYPE TIMESTAMPTZ(3) USING "receivedAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission" ALTER COLUMN "startedAt" TYPE TIMESTAMPTZ(3) USING "startedAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission" ALTER COLUMN "finishedAt" TYPE TIMESTAMPTZ(3) USING "finishedAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission_source" ALTER COLUMN "expiresAt" TYPE TIMESTAMPTZ(3) USING "expiresAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission_job" ALTER COLUMN "availableAt" TYPE TIMESTAMPTZ(3) USING "availableAt" AT TIME ZONE 'UTC';
+ALTER TABLE "submission_job" ALTER COLUMN "leaseUntil" TYPE TIMESTAMPTZ(3) USING "leaseUntil" AT TIME ZONE 'UTC';
+ALTER TABLE "submission_job" ALTER COLUMN "completedAt" TYPE TIMESTAMPTZ(3) USING "completedAt" AT TIME ZONE 'UTC';
+ALTER TABLE "judge_control" ALTER COLUMN "heartbeatAt" TYPE TIMESTAMPTZ(3) USING "heartbeatAt" AT TIME ZONE 'UTC';

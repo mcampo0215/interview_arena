@@ -30,6 +30,11 @@ function loadProgress(userId: string): Promise<Loaded> {
   return request;
 }
 
+export function refreshProgress(userId: string) {
+  requests.delete(userId);
+  window.dispatchEvent(new Event("arena-progress-updated"));
+}
+
 /** The signed-in user's per-problem progress from /api/v1/me/progress. */
 export function useProgress() {
   const session = authClient.useSession();
@@ -39,11 +44,16 @@ export function useProgress() {
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    void loadProgress(userId).then((result) => {
-      if (!cancelled) setLoaded({ userId, result });
-    });
+    function refresh() {
+      void loadProgress(userId!).then((result) => {
+        if (!cancelled) setLoaded({ userId: userId!, result });
+      });
+    }
+    refresh();
+    window.addEventListener("arena-progress-updated", refresh);
     return () => {
       cancelled = true;
+      window.removeEventListener("arena-progress-updated", refresh);
     };
   }, [userId]);
 

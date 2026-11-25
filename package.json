@@ -3,12 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --hostname 127.0.0.1 --port 3000",
     "predev": "node scripts/ensure-db.mjs && node scripts/copy-monaco.mjs && prisma generate",
     "build": "next build",
     "prebuild": "node scripts/ensure-db.mjs && node scripts/copy-monaco.mjs && prisma generate",
     "postbuild": "node scripts/check-hidden-leak.mjs",
-    "start": "next start",
+    "start": "next start --hostname 127.0.0.1 --port 3000",
     "lint": "eslint",
     "test": "vitest run",
     "pretest": "node scripts/ensure-db.mjs && prisma generate",
@@ -21,7 +21,9 @@
     "db:seed": "node scripts/ensure-db.mjs && prisma db seed",
     "db:studio": "node scripts/ensure-db.mjs && prisma studio",
     "judge:build": "python -m judge.authoring.build_suites",
-    "judge:check": "python -m judge.authoring.build_suites --check"
+    "judge:check": "python -m judge.authoring.build_suites --check",
+    "judge:worker": "node scripts/judge-worker.mjs",
+    "judge:verify": "node services/judge/verify.mjs"
   },
   "dependencies": {
     "@monaco-editor/react": "^4.7.0",

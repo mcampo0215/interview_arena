@@ -6,7 +6,7 @@ import { env } from "@/server/env";
 // One client per schema per process, reused across dev hot reloads and shared by page and route bundles.
 // Keying on the generated field lists means a `prisma generate` after a schema change gets a fresh client
 // instead of a cached one that lacks the new models.
-const schemaKey = JSON.stringify(
+const schemaKey = "utc:" + JSON.stringify(
   Object.entries(Prisma)
     .filter(([name]) => name.endsWith("ScalarFieldEnum"))
     .sort(([a], [b]) => a.localeCompare(b)),
@@ -14,8 +14,9 @@ const schemaKey = JSON.stringify(
 const globalForPrisma = globalThis as unknown as { prismaClients?: Map<string, PrismaClient> };
 const clients = (globalForPrisma.prismaClients ??= new Map());
 
+// Prisma/pg serializes dates without an offset; UTC sessions keep timestamptz writes and SQL lease clocks aligned.
 export const prisma: PrismaClient =
-  clients.get(schemaKey) ?? new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
+  clients.get(schemaKey) ?? new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL, options: "-c timezone=UTC" }) });
 
 if (process.env.NODE_ENV !== "production") clients.set(schemaKey, prisma);
 
