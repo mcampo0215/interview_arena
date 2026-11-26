@@ -10,7 +10,7 @@ export function SiteFooter() {
           <p className="font-display text-xl uppercase">InterviewArena</p>
           <p className="text-sm text-muted">
             Software engineering interview practice, in early development. Accounts, profiles, and the problem catalog are
-            real. Practice uses the local Python judge when available. Players, duels, rankings, tournaments, and coaching remain simulated demo data.
+            real. Practice and private friend duels use the local Python judge when available. Bot opponents, ranked matchmaking, rankings, tournaments, and coaching remain simulated demo data.
           </p>
         </div>
         <div className="flex flex-col gap-4 md:items-end">

@@ -1,24 +1,15 @@
 import "server-only";
 import { unstable_rethrow } from "next/navigation";
 import type { ZodType } from "zod";
-import type { ApiErrorBody, ApiErrorCode } from "@/types/api";
+import type { ApiErrorBody } from "@/types/api";
 import { auth } from "@/server/auth/auth";
 import { isDatabaseUnavailable } from "@/server/db/client";
 import { env } from "@/server/env";
 
 const MAX_JSON_BYTES = 16 * 1024;
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: ApiErrorCode,
-    message: string,
-    readonly details?: { path: string; message: string }[],
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
+import { ApiError } from "./errors";
+export { ApiError } from "./errors";
 
 const BASE_HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff" } as const;
 

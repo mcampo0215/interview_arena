@@ -26,6 +26,7 @@ model User {
   profile       Profile?
   progress      UserProblemProgress[]
   submissions   Submission[]
+  duelParticipants DuelParticipant[]
 
   @@map("user")
 }
@@ -212,6 +213,8 @@ model Submission {
   problem         Problem @relation(fields: [problemId], references: [id])
   suiteHash       String
   suite           JudgeSuite @relation(fields: [suiteHash], references: [hash])
+  duelId          String?
+  duel            Duel? @relation(fields: [duelId], references: [id])
   mode            String
   language        String @default("python")
   idempotencyKey  String
@@ -231,6 +234,7 @@ model Submission {
   @@unique([id, userId, problemId])
   @@index([userId, receivedAt])
   @@index([status, receivedAt])
+  @@index([duelId, receivedAt])
   @@map("submission")
 }
 model SubmissionSource {
@@ -272,4 +276,75 @@ model JudgeControl {
   policyVersion  String
   heartbeatAt    DateTime? @db.Timestamptz(3)
   @@map("judge_control")
+}
+
+model Duel {
+  id String @id @default(uuid())
+  creatorId String
+  idempotencyKey String
+  inviteCode String @unique
+  difficulty Difficulty
+  problemId String
+  suiteHash String
+  publicProblem Json
+  runtimeVersion String
+  policyVersion String
+  state String @default("waiting")
+  sequence Int @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt DateTime @db.Timestamptz(3)
+  startsAt DateTime? @db.Timestamptz(3)
+  deadlineAt DateTime? @db.Timestamptz(3)
+  finishedAt DateTime? @db.Timestamptz(3)
+  winnerId String?
+  reason String?
+  participants DuelParticipant[]
+  events DuelEvent[]
+  submissions Submission[]
+  seats ActiveDuelSeat[]
+  @@unique([creatorId, idempotencyKey])
+  @@index([state, deadlineAt])
+  @@map("duel")
+}
+model DuelParticipant {
+  duelId String
+  duel Duel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  seat Int
+  connected Boolean @default(false)
+  lastSeenAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([duelId,userId])
+  @@unique([duelId,seat])
+  @@map("duel_participant")
+}
+model ActiveDuelSeat {
+  userId String @id
+  duelId String
+  duel Duel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  @@index([duelId])
+  @@map("active_duel_seat")
+}
+model DuelEvent {
+  duelId String
+  duel Duel @relation(fields: [duelId], references: [id], onDelete: Cascade)
+  sequence Int
+  kind String
+  actorId String?
+  at DateTime @default(now()) @db.Timestamptz(3)
+  @@id([duelId,sequence])
+  @@map("duel_event")
+}
+model RealtimeControl {
+  id String @id @default("local")
+  heartbeatAt DateTime @db.Timestamptz(3)
+  @@map("realtime_control")
+}
+model DuelLimit {
+  userId String
+  action String
+  windowAt DateTime @db.Timestamptz(3)
+  count Int
+  @@id([userId,action])
+  @@map("duel_limit")
 }

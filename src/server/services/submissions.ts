@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/server/db/client";
+import { authorizeDuelSubmission, duelEvent } from "./duels";
 import { env } from "@/server/env";
 import { ApiError } from "@/server/api/handler";
 import type { SubmissionInput, SubmissionDTO, Verdict } from "@/lib/validation/submission";
@@ -18,7 +19,10 @@ export async function getSubmission(userId: string, id: string): Promise<Submiss
 }
 
 export async function createSubmission(userId: string, input: SubmissionInput): Promise<{ id: string; status: string; replayed: boolean }> {
-  const requestHash = createHash("sha256").update(JSON.stringify([input.slug, input.language, input.code, input.mode])).digest("hex");
+  // Preserve Phase 3 practice keys across this upgrade; duel keys also bind the room.
+  const settings = [input.slug, input.language, input.code, input.mode];
+  if (input.duelId) settings.push(input.duelId);
+  const requestHash = createHash("sha256").update(JSON.stringify(settings)).digest("hex");
   return prisma.$transaction(async (tx) => {
     // Admission is short and serialized so quota checks cannot oversubscribe.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(739421, 1)`;
@@ -31,7 +35,11 @@ export async function createSubmission(userId: string, input: SubmissionInput): 
     if (!gate?.enabled || !gate.heartbeatAt || Date.now() - gate.heartbeatAt.getTime() > 20_000) {
       throw new ApiError(503, "service_unavailable", "The judge is unavailable. Your code has not been queued.");
     }
-    const problem = await tx.problem.findFirst({ where: { slug: input.slug, isActive: true }, select: { id: true, suiteHash: true } });
+    const match = input.duelId ? await authorizeDuelSubmission(tx, userId, input.duelId, input.slug) : null;
+    if (match && (match.duel.runtimeVersion !== gate.runtimeVersion || match.duel.policyVersion !== gate.policyVersion)) {
+      throw new ApiError(503, "service_unavailable", "The duel's pinned judge is unavailable.");
+    }
+    const problem = match ? { id: match.duel.problemId, suiteHash: match.duel.suiteHash } : await tx.problem.findFirst({ where: { slug: input.slug, isActive: true }, select: { id: true, suiteHash: true } });
     if (!problem) throw new ApiError(404, "not_found", "Problem not found.");
     const suite = await tx.judgeSuite.findUnique({ where: { hash: problem.suiteHash }, select: { problemId: true } });
     if (!suite || suite.problemId !== problem.id) throw new ApiError(503, "service_unavailable", "The judge suite is unavailable.");
@@ -44,15 +52,22 @@ export async function createSubmission(userId: string, input: SubmissionInput): 
     }
     const id = randomUUID();
     await tx.submission.create({ data: {
-      id, userId, problemId: problem.id, suiteHash: problem.suiteHash, mode: input.mode, language: input.language,
+      id, userId, duelId: input.duelId, problemId: problem.id, suiteHash: problem.suiteHash, mode: input.mode, language: input.language,
       idempotencyKey: input.idempotencyKey, requestHash, runtimeVersion: gate.runtimeVersion, policyVersion: gate.policyVersion,
       source: { create: { code: input.code, expiresAt: new Date(Date.now() + env.SOURCE_RETENTION_DAYS * 86400_000) } },
       job: { create: {} },
     } });
     // The BFF and WSL clocks can differ slightly. Queue readiness and receipt ordering use the database clock.
-    await tx.$executeRaw`UPDATE "submission" SET "receivedAt" = clock_timestamp() WHERE "id" = ${id}`;
+    // Recheck the DB clock immediately before enqueueing while still holding the match lock.
+    if (match) {
+      const [receipt] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp()::timestamptz(3) AS at`;
+      if (receipt.at >= match.duel.deadlineAt!) throw new ApiError(409, "conflict", "The duel deadline has passed.");
+      await tx.submission.update({ where: { id }, data: { receivedAt: receipt.at } });
+      await duelEvent(tx, match.duel.id, input.mode === "run" ? "ran_tests" : "submitted", userId);
+    } else {
+      await tx.$executeRaw`UPDATE "submission" SET "receivedAt" = clock_timestamp() WHERE "id" = ${id}`;
+    }
     await tx.$executeRaw`UPDATE "submission_job" SET "availableAt" = clock_timestamp() WHERE "submissionId" = ${id}`;
     return { id, status: "queued", replayed: false };
   });
 }
-

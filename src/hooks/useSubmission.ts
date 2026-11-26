@@ -12,11 +12,11 @@ async function errorText(response: Response) {
   try { return (await response.json()).error?.message ?? "The request failed."; }
   catch { return "The request failed."; }
 }
-export function useSubmission(slug: string) {
+export function useSubmission(slug: string, duelId?: string) {
   const session = authClient.useSession();
   const userId = session.data?.user.id ?? null;
   const [loaded, setLoaded] = useState<{ owner: string | null; state: JudgeConsoleState }>({ owner: null, state: { kind: "idle" } });
-  const lastRequest = useRef<{ owner: string; body: { slug: string; language: "python"; code: string; mode: "run" | "submit"; idempotencyKey: string } } | null>(null);
+  const lastRequest = useRef<{ owner: string; body: { slug: string; language: "python"; code: string; mode: "run" | "submit"; idempotencyKey: string; duelId?: string } } | null>(null);
   const sending = useRef(false);
   const state = loaded.owner === userId ? loaded.state : { kind: "idle" } as const;
   async function send(body: NonNullable<typeof lastRequest.current>["body"], owner: string) {
@@ -68,7 +68,7 @@ export function useSubmission(slug: string) {
     authPending: session.isPending,
     submit(mode: "run" | "submit", code: string) {
       if (!userId) { setLoaded({ owner: null, state: { kind: "error", message: "Sign in to run or submit code." } }); return; }
-      const body = { slug, language: "python" as const, code, mode, idempotencyKey: crypto.randomUUID() };
+      const body = { slug, language: "python" as const, code, mode, idempotencyKey: crypto.randomUUID(), ...(duelId ? { duelId } : {}) };
       lastRequest.current = { owner: userId, body };
       void send(body, userId);
     },

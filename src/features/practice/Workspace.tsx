@@ -17,7 +17,11 @@ export function Workspace({
   sampleTests,
   hiddenTestCount,
   description,
+  duelId,
+  enabled = true,
 }: {
+  duelId?: string;
+  enabled?: boolean;
   slug: string;
   title: string;
   starterCode: string;
@@ -27,21 +31,26 @@ export function Workspace({
 }) {
   const [code, setCode] = useState(starterCode);
   const [draftRestored, setDraftRestored] = useState(false);
-  const judge = useSubmission(slug);
+  const judge = useSubmission(slug, duelId);
   const consoleState = judge.state;
   const [confirmingReset, setConfirmingReset] = useState(false);
+  const [confirmingSubmit, setConfirmingSubmit] = useState(false);
+  const keepSubmitRef = useRef<HTMLButtonElement>(null);
   const keepEditingRef = useRef<HTMLButtonElement>(null);
   const editorRef = useRef<EditorInstance | null>(null);
   const languageId = useId();
 
   const edited = code !== starterCode;
-  const pending = consoleState.kind === "pending" || judge.authPending;
+  const pending = consoleState.kind === "pending" || judge.authPending || !enabled;
 
   useEffect(() => {
     if (confirmingReset) keepEditingRef.current?.focus();
   }, [confirmingReset]);
 
+  useEffect(() => { if (confirmingSubmit) keepSubmitRef.current?.focus(); }, [confirmingSubmit]);
+
   function send(action: "run" | "submit") {
+    if (!enabled) return;
     const latest = editorRef.current?.getModel()?.getValue() ?? code;
     judge.submit(action, latest);
   }
@@ -110,12 +119,18 @@ export function Workspace({
               <Play aria-hidden="true" className="size-4" />
               Run
             </Button>
-            <Button variant="accent" onClick={() => send("submit")} disabled={pending}>
+            <Button variant="accent" onClick={() => duelId ? setConfirmingSubmit(true) : send("submit")} disabled={pending || confirmingSubmit}>
               <Send aria-hidden="true" className="size-4" />
               Submit
             </Button>
           </div>
         </div>
+
+        {confirmingSubmit ? <div role="alertdialog" aria-labelledby={`${languageId}-submit`} className="flex flex-wrap items-center justify-between gap-3 border-b border-editor-line bg-lime px-4 py-3 text-on-lime" onKeyDown={(e) => { if (e.key === "Escape") setConfirmingSubmit(false); }}>
+          <p id={`${languageId}-submit`} className="text-sm font-bold">Send this code for final judging? Wrong answers can be retried before the deadline.</p>
+          <Button ref={keepSubmitRef} variant="secondary" onClick={() => setConfirmingSubmit(false)}>Keep editing</Button>
+          <Button disabled={pending} onClick={() => { setConfirmingSubmit(false); send("submit"); }}>Send submission</Button>
+        </div> : null}
 
         {confirmingReset ? (
           <div
@@ -154,7 +169,7 @@ export function Workspace({
 
         <div className="h-[60vh] min-h-[360px] lg:h-auto lg:min-h-0 lg:flex-1">
           <LazyCodeEditor
-            path={`${slug}.py`}
+            path={duelId ? `duel-${duelId}.py` : `${slug}.py`}
             defaultValue={starterCode}
             onChange={setCode}
             onDraftRestored={() => setDraftRestored(true)}

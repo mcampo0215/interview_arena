@@ -4,7 +4,8 @@ A competition-first software engineering interview practice platform. The fronte
 
 - **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
 - **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
-- **Still simulated:** players, matches, rankings, tournaments, and coaching.
+- **Private friend duels:** real authenticated rooms, synchronized server time, isolated Python judging, reconnects, forfeits, and saved unranked results. Requires the separate local duel service.
+- **Still simulated:** bot opponents, public/ranked matchmaking, rankings, tournaments, coaching, and profile history/charts.
 
 The product and backend specifications are kept as local, untracked documents.
 
@@ -76,6 +77,32 @@ npm.cmd run dev                # http://localhost:3000; binds only to 127.0.0.1
   ```
   These tests use only the test database. `scripts/judge-browser-qa.mjs` separately uses two real Edge browser contexts against the running local app and deletes only its uniquely named QA accounts.
 
+## Local private friend duels
+
+Phase 4 is local and unranked. Install dependencies, apply migrations (`npm.cmd run db:deploy`), then keep these processes in separate terminals:
+
+```powershell
+npm.cmd run dev           # http://localhost:3000; use start instead only after a build
+npm.cmd run judge:worker  # existing verified gVisor judge
+npm.cmd run duel:server   # authenticated Socket.IO at 127.0.0.1:3001
+```
+
+Open `/duel`, sign in, choose a difficulty, and create a private room. Open its copied invite in a second browser profile or private window with another account. These loopback addresses work on this computer only. Do not run dev and start together on port 3000.
+
+- Invites contain 128 random bits, expire after ten minutes, and admit exactly one guest. A player has at most one open private room. Create requests use account-scoped idempotency keys. Creation is limited to 10 requests/hour/account; joins, including failed guesses, to 20/minute/account.
+- The server pins a public problem snapshot, immutable private suite, runtime, and policy. The problem stays hidden until the synchronized four-second countdown ends. Easy/Medium/Hard last 10/15/20 minutes.
+- Run checks samples and cannot win. Submit may be retried after wrong answers, subject to the existing judge quotas. Code must arrive within the match window, using the PostgreSQL clock. Earliest received accepted final Submit wins, after earlier pending finals resolve. Exact millisecond receipt ties across players draw.
+- At deadline, on-time pending finals receive up to five minutes to finish. No accepted final means a draw. A relevant terminal judge error, exhausted infrastructure grace, or realtime outage voids the match; ratings never change for private rooms.
+- Disconnection gives 60 seconds while the clock continues. Pending final verdicts resolve before a disconnect loss. Both players absent past grace cancels the match. Leaving during countdown cancels; an explicit active-match forfeit awards the opponent the win.
+- PostgreSQL persists states, participants, a monotonic event sequence, and one terminal result. Snapshots contain current authority plus the most recent 50 coarse events; reconnect fetches a complete snapshot rather than assuming event delivery. Keep a result URL to revisit it; profile match-history integration is Phase 5.
+- Socket handshakes require the app Origin and a session cookie. Sessions and membership are checked again on subscriptions and before emissions. Up to four sockets/account, 512 total connections, 30 packets/10 seconds/socket, 4 KiB inbound packets, and bounded handshake rates. No bearer credentials in URLs, editor tracking, opponent code, detailed failures, hidden outputs, or private email.
+- One realtime service holds a PostgreSQL advisory execution slot. It advances rooms even without clients. Missing health rejects new rooms; stale health voids live rooms before recovery. HTTP polling recovers snapshots if sockets disconnect, but does not count as presence.
+- The service uses the application database credentials for shared auth and duel transactions. The judge worker retains its separate restricted role and receives no new table privileges. No Redis, cloud service, firewall change, or LAN binding was added.
+
+`node scripts/duel-browser-qa.mjs` runs two actual Edge contexts against the running local app/judge/duel service, submits authored correct Python through gVisor, checks both outcomes, and deletes only its uniquely named QA accounts. Proof and screenshots stay ignored under `.judge/`.
+
+Socket.IO is pinned to 4.8.4 (server and client). Its [middleware](https://socket.io/docs/v4/middlewares/) authenticates connections; explicit [allowRequest origin checks](https://socket.io/docs/v4/handling-cors/) also cover WebSockets.
+
 ## Problems and judge suites
 
 - **Public content** (titles, statements, displayed samples, hints, starter code) is authored in [src/data/problems.ts](./src/data/problems.ts).
@@ -92,7 +119,7 @@ npm.cmd run dev                # http://localhost:3000; binds only to 127.0.0.1
 
 Next.js 16 (App Router, Cache Components, Turbopack) · React 19 · TypeScript (strict) · Tailwind CSS 4 · `motion` · `lucide-react` · `@monaco-editor/react` (loader only; see `CodeEditor.tsx`).
 
-Backend: Better Auth 1.7 (email/password, database sessions, database-backed rate limits) · Prisma 7 with the `pg` driver adapter · PostgreSQL 18 · Zod 4 · Vitest 4.
+Backend: Socket.IO 4.8.4 (separate local duel service) · Better Auth 1.7 (email/password, database sessions, database-backed rate limits) · Prisma 7 with the `pg` driver adapter · PostgreSQL 18 · Zod 4 · Vitest 4.
 
 ## Screens
 
@@ -101,7 +128,7 @@ Backend: Better Auth 1.7 (email/password, database sessions, database-backed rat
 | `/` | Kinetic hero (orbit radar, floating cards, simulated ticker with pause control), previews linking to each area |
 | `/practice` | 18 original problems from the database; search, topic, and difficulty filters and sorting; empty state. Signed in: your progress and a status filter. Signed out: a sign-in prompt |
 | `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, real Run/Submit console (requires the local judge worker) |
-| `/duel` | `idle → searching → intro → active → results` state machine; matchmaking overlay, versus intro, timer, scripted opponent, event feed, pause / timeout / forfeit / reset, simulated results |
+| `/duel` | Real private unranked friend rooms: invite, synchronized start/deadline, Python editor, live coarse activity, reconnect, forfeit, and persisted results. The separate bot flow remains explicitly simulated |
 | `/tournaments` | Local registration and waitlist, animated 8-player bracket with step-through and replay |
 | `/rankings` | Demo leaderboard with podium, search, tier filter, sorting |
 | `/coach` | Illustrative skill profile with filter, drill recommendations, sample post-match feedback |
@@ -121,9 +148,14 @@ All `/api/v1` responses are JSON with an `x-request-id` header. Private response
 | `PATCH /api/v1/me` | Update `displayName`, `avatarColor`, or `showRating`. Requires a same-origin `Origin` header (`403` otherwise) and a JSON body of 16 KB or less. Unknown or server-owned fields such as `rating`, `handle`, or `userId` return `422` |
 | `GET /api/v1/problems` | Public catalog summaries. Optional `topic`, `difficulty`, `q` (≤ 64 chars), `limit` (1–50, default 50), opaque `cursor`. Unknown or repeated parameters return `422`. Publicly cacheable |
 | `GET /api/v1/problems/:slug` | Public statement, displayed samples, starter code, and `hiddenTestCount`. Never includes hidden cases, comparators, or judge settings. `404` for unknown slugs |
-| `POST /api/v1/submissions` | Signed in and same-origin. Strict `{slug,language:"python",code,mode:"run"\|"submit",idempotencyKey}`; source ≤32 KiB UTF-8, streamed body ≤64 KiB. New requests return 202; identical retries return the same ID; changed payload under a reused key returns 409. Quotas return 429 with Retry-After; unavailable/unverified judge returns 503 without queueing |
+| `POST /api/v1/submissions` | Signed in and same-origin. Strict `{slug,language:"python",code,mode:"run"\|"submit",idempotencyKey,duelId?}`; source ≤32 KiB UTF-8, streamed body ≤64 KiB. New requests return 202; identical retries return the same ID; changed payload under a reused key returns 409. Quotas return 429 with Retry-After; unavailable/unverified judge returns 503 without queueing |
 | `GET /api/v1/submissions/:id` | Owner only; unknown or other users' IDs return 404. Returns queued/running/done, verdict, and bounded public-sample output. No source, hidden-case outputs, failing ordinal, pass counts, or timing |
 | `GET /api/v1/me/progress` | The caller's per-problem status (`attempted`/`solved`), attempts, and solve time. Problems without an entry are not started. Only finalized Submit verdicts update progress; Run and infrastructure failures never count |
+| `POST /api/v1/duels/rooms` | Session and same-origin; strict `{difficulty,idempotencyKey}`; returns room ID. 409 for another open room, 429 for quota, 503 for unavailable service/judge |
+| `POST /api/v1/duels/rooms/:code/join` | Session, same-origin, empty JSON body; capacity-bounded, idempotent for the joined guest; invalid/expired/full invites return 404 |
+| `GET /api/v1/duels/current` | Caller's open room snapshot or null |
+| `GET /api/v1/duels/:id` | Participant-only no-store snapshot, server time, sequence and bounded coarse feed; other users get 404 |
+| `POST /api/v1/duels/:id/forfeit` | Participant and same-origin; empty JSON body; authoritative, idempotent cancellation/forfeit |
 
 User identity always comes from the session cookie, never from the request body. Handles are permanent; attempts to change one through the auth API are rejected.
 
@@ -133,6 +165,7 @@ User identity always comes from the session cookie, never from the request body.
 judge/            Python reference solutions, generators, comparators, and generated suites (never imported by src/)
 prisma/           schema.prisma, migrations, and the problem seed
 services/judge/   separate worker, fixed-policy broker, isolated entry point, security/calibration checks
+services/realtime/ authenticated loopback-only Socket.IO service; PostgreSQL remains the source of truth
 src/
   app/            routes, layout, global styles and theme tokens, error and 404 pages, API route handlers
   components/     layout (header, footer, theme toggle), ui primitives, motion pieces, editor
@@ -149,7 +182,7 @@ tests/            unit and integration tests (Vitest)
 ## What is simulated
 
 - **Code execution and judging are real when the local verified judge is active.** An inactive or unhealthy judge returns an explicit service error. There is no simulated fallback. The hidden-test counts are the real seeded suite sizes.
-- **Opponents:** duel opponents follow a deterministic script; results depend only on submission timing and are labeled simulated. Duels still read problems from the authored content module.
+- **Private friend duels are real and unranked.** The separate demo bot follows a deterministic script and remains labelled simulated; its editor does not execute code.
 - **Players, rankings, tournaments, coach, and profile history:** fictional data. Tournament registration, signed-out personalization, and editor drafts live in React state or Monaco's in-memory models and reset on reload.
 - **Email:** verification and password reset are not available until an email provider is chosen.
 
@@ -170,7 +203,7 @@ tests/            unit and integration tests (Vitest)
 
 ## QA status
 
-- The Phase 3 checks cover lint, TypeScript, 124 deterministic tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
+- The Phase 4 checks cover lint, TypeScript, 143 deterministic/API/socket tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
 - Frontend sweep (Phase 5) of 8 screens × 5 widths (360, 390, 768, 1024, 1440) × 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve. Re-run with the account pages included: no overflow or page errors at 360–1440 px in both themes.
 - Computed WCAG AA text contrast passes on every screen and duel state in both themes (the spec's secondary gray was darkened slightly from `#70746C` to `#666A62` to reach 4.5:1).
 - Keyboard: skip link first, visible focus on every stop, focus-trapped matchmaking dialog with Escape, Escape-closable mobile and account menus.

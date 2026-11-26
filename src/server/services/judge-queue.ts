@@ -64,12 +64,14 @@ export async function recoverExpiredJobs() {
     const jobs = await tx.$queryRaw<{ submissionId: string; attempts: number }[]>`
       SELECT "submissionId", "attempts" FROM "submission_job"
       WHERE "completedAt" IS NULL AND "leaseUntil" < now() FOR UPDATE SKIP LOCKED`;
+    // Readiness must use the same DB clock as claims; Windows/WSL skew can otherwise hide a reclaimed job.
+    const [clock] = await tx.$queryRaw<{ at: Date }[]>`SELECT clock_timestamp()::timestamptz(3) AS at`;
     for (const job of jobs) {
       const exhausted = job.attempts >= 3;
       await tx.submissionJob.update({ where: { submissionId: job.submissionId }, data: {
-        leaseToken: null, leaseUntil: null, completedAt: exhausted ? new Date() : null, availableAt: new Date() } });
+        leaseToken: null, leaseUntil: null, completedAt: exhausted ? clock.at : null, availableAt: clock.at } });
       await tx.submission.update({ where: { id: job.submissionId }, data: exhausted
-        ? { status: "done", verdict: "internal_error", finishedAt: new Date() } : { status: "queued" } });
+        ? { status: "done", verdict: "internal_error", finishedAt: clock.at } : { status: "queued" } });
     }
   });
 }
@@ -82,4 +84,3 @@ export async function purgeExpiredSources() {
     await tx.submissionSource.deleteMany({ where: { submissionId: { in: ids } } });
   });
 }
-

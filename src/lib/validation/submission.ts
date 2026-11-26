@@ -5,6 +5,7 @@ export const submissionSchema = z.strictObject({
   code: z.string().min(1).max(32768).refine((value) => !value.includes("\0") && new TextDecoder().decode(new TextEncoder().encode(value)) === value, "Source must be valid text without NUL characters.").refine((value) => new TextEncoder().encode(value).length <= 32768, "Source exceeds 32 KiB."),
   mode: z.enum(["run", "submit"]),
   idempotencyKey: z.uuid(),
+  duelId: z.uuid().optional(),
 });
 export type SubmissionInput = z.infer<typeof submissionSchema>;
 export const VERDICTS = ["accepted", "wrong_answer", "time_limit", "memory_limit", "runtime_error", "compile_error", "internal_error"] as const;
@@ -27,4 +28,3 @@ export interface SubmissionDTO {
   finishedAt: string | null;
   samples: SampleResult[];
 }
-

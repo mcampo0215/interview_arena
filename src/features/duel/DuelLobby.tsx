@@ -24,7 +24,9 @@ export function DuelLobby({
   onDifficulty,
   onQueue,
   queueButtonRef,
+  friendPanel,
 }: {
+  friendPanel?: React.ReactNode;
   difficulty: Difficulty;
   onDifficulty: (difficulty: Difficulty) => void;
   onQueue: () => void;
@@ -49,8 +51,8 @@ export function DuelLobby({
       <PageHeader
         eyebrow="1v1 competitive coding"
         title="Duel arena"
-        description="Race a scripted demo opponent on the same problem against the clock. No real players are connected and your code is never executed in this prototype."
-        aside={<DemoTag>Simulated opponents</DemoTag>}
+        description={friendPanel ? "Invite a friend to a private, unranked Python duel, or explore the labelled demo opponent." : "Race a scripted demo opponent on the same problem against the clock. No real players are connected and your code is never executed in this prototype."}
+        aside={<DemoTag>{friendPanel ? "Friend duels are unranked" : "Simulated opponents"}</DemoTag>}
       />
 
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
@@ -105,7 +107,7 @@ export function DuelLobby({
           </div>
         </Card>
 
-        <Card as="section" tone="dark" className="flex flex-col gap-5">
+        {friendPanel ?? <Card as="section" tone="dark" className="flex flex-col gap-5">
           <h2 className="flex items-center gap-2 font-display text-2xl uppercase">
             <Users aria-hidden="true" className="size-6" />
             Play a friend
@@ -149,7 +151,7 @@ export function DuelLobby({
               </Button>
             </>
           )}
-        </Card>
+        </Card>}
       </div>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,22rem)_1fr] md:items-start">
