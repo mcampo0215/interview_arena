@@ -27,11 +27,13 @@ model User {
   progress      UserProblemProgress[]
   submissions   Submission[]
   duelParticipants DuelParticipant[]
+  queueEntries RankedQueue[]
 
   @@map("user")
 }
 
 model Session {
+  queueEntries RankedQueue[]
   id        String   @id
   expiresAt DateTime
   token     String   @unique
@@ -279,6 +281,7 @@ model JudgeControl {
 }
 
 model Duel {
+  kind String @default("private")
   id String @id @default(uuid())
   creatorId String
   idempotencyKey String
@@ -347,4 +350,47 @@ model DuelLimit {
   count Int
   @@id([userId,action])
   @@map("duel_limit")
+}
+model RankedQueue {
+  id String @id
+  userId String
+  user User @relation(fields:[userId], references:[id], onDelete:Cascade)
+  sessionId String
+  session Session @relation(fields:[sessionId], references:[id], onDelete:Cascade)
+  difficulty Difficulty
+  state String @default("waiting")
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  heartbeatAt DateTime @default(now()) @db.Timestamptz(3)
+  duelId String?
+  @@index([state,createdAt])
+  @@map("ranked_queue")
+}
+model RankedStats {
+  userId String @id
+  wins Int @default(0)
+  losses Int @default(0)
+  draws Int @default(0)
+  streak Int @default(0)
+  bestWinStreak Int @default(0)
+  @@map("ranked_stats")
+}
+model RatingEvent {
+  id Int @id @default(autoincrement())
+  duelId String
+  userId String
+  before Int
+  after Int
+  delta Int
+  outcome String
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  @@unique([duelId,userId])
+  @@index([userId,id])
+  @@map("rating_event")
+}
+model UserAchievement {
+  userId String
+  key String
+  earnedAt DateTime @default(now()) @db.Timestamptz(3)
+  @@id([userId,key])
+  @@map("user_achievement")
 }

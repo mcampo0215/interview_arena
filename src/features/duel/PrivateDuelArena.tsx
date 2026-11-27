@@ -9,6 +9,7 @@ import { duelRequest, usePrivateDuel } from "@/hooks/usePrivateDuel";
 import type { Difficulty } from "@/types";
 import { DuelLobby } from "./DuelLobby";
 import { DemoDuelArena } from "./DemoDuelArena";
+import { RankedSearch } from "./RankedSearch";
 import { PrivateRoomView } from "./PrivateRoomView";
 
 export function PrivateDuelArena() {
@@ -42,7 +43,7 @@ export function PrivateDuelArena() {
   if (room.data) return <>{notice}<p role="status" className="sr-only">{message}</p><PrivateRoomView key={room.data.id} data={room.data} live={room.live} busy={busy}
     onForfeit={() => void action(async () => { await duelRequest(room.id + "/forfeit", {}); room.enter(room.id!); })}
     onCopy={(value) => void action(async () => { await navigator.clipboard.writeText(value); setMessage("Invite copied."); })}
-    onLobby={room.leave} onRematch={() => void action(create)} /></>;
+    onLobby={room.leave} onRematch={room.data.kind==="ranked" ? room.leave : () => void action(create)} /></>;
   if (room.id) return <div className="mx-auto max-w-xl space-y-4 p-8"><p role="status">Loading your room…</p>{notice}<Button onClick={room.leave}>Return to lobby</Button></div>;
   const friendPanel = <Card as="section" tone="dark" className="flex flex-col gap-5">
     <h2 className="flex items-center gap-2 font-display text-2xl uppercase"><Users aria-hidden="true" className="size-6" />Play a friend</h2>
@@ -56,5 +57,7 @@ export function PrivateDuelArena() {
     </> : <Link className="self-start rounded-full bg-lime px-5 py-3 font-bold text-on-lime" href={"/sign-in?next=" + encodeURIComponent("/duel" + (code ? "?invite=" + code : ""))}>{status === "loading" ? "Checking session…" : "Sign in to play"}</Link>}
     <p className="text-xs text-paper/60">Local only: the app, judge worker, and duel service must be running. Use a second browser profile for your friend.</p>
   </Card>;
-  return <>{notice ? <div className="mx-auto max-w-7xl px-4 pt-4">{notice}</div> : null}<DuelLobby difficulty={difficulty} onDifficulty={(d) => { setDifficulty(d); createKey.current = null; }} onQueue={() => setDemo(true)} queueButtonRef={queueRef} friendPanel={friendPanel} /></>;
+  return <>{notice ? <div className="mx-auto max-w-7xl px-4 pt-4">{notice}</div> : null}<DuelLobby difficulty={difficulty} onDifficulty={(d) => { setDifficulty(d); createKey.current = null; }} onQueue={() => setDemo(true)} queueButtonRef={queueRef} friendPanel={friendPanel}
+    rankedPanel={<RankedSearch key={userId??"signed-out"} userId={userId} difficulty={difficulty} onMatch={room.enter} onDemo={()=>setDemo(true)} />}
+    playerPanel={me?<Card><p className="font-mono text-xs uppercase">Your account</p><p className="font-display text-2xl">@{me.handle}</p><p>{me.tier} · {me.rating} rating</p></Card>:undefined} /></>;
 }

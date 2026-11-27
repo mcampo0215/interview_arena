@@ -7,10 +7,11 @@ const W = 600;
 const H = 220;
 const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
 
-export function RatingChart({ history }: { history: readonly number[] }) {
+export function RatingChart({ history: supplied, demo = true }: { history: readonly number[]; demo?: boolean }) {
+  const history = supplied.length ? supplied : [1200];
   const min = Math.floor((Math.min(...history) - 40) / 50) * 50;
   const max = Math.ceil((Math.max(...history) + 40) / 50) * 50;
-  const x = (index: number) => PAD.left + (index / (history.length - 1)) * (W - PAD.left - PAD.right);
+  const x = (index: number) => PAD.left + (index / Math.max(1, history.length - 1)) * (W - PAD.left - PAD.right);
   const y = (rating: number) => PAD.top + (1 - (rating - min) / (max - min)) * (H - PAD.top - PAD.bottom);
   const path = history.map((rating, index) => `${index === 0 ? "M" : "L"}${x(index).toFixed(1)},${y(rating).toFixed(1)}`).join(" ");
   const thresholds = TIER_FLOORS.filter((floor) => floor.min > min && floor.min < max);
@@ -20,7 +21,7 @@ export function RatingChart({ history }: { history: readonly number[] }) {
     <svg
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Demo rating over the last ${history.length} matches: from ${history[0]} to ${history[history.length - 1]}, peak ${peak}.`}
+      aria-label={`${demo ? "Demo " : ""}Rating over the last ${history.length} matches: from ${history[0]} to ${history[history.length - 1]}, peak ${peak}.`}
       className="h-auto w-full"
     >
       {thresholds.map((floor) => (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { buttonClasses } from "@/components/ui/Button";
 import { useMe } from "@/hooks/useMe";
+import { RealProfile } from "./RealProfile";
 import { ProfileView } from "./ProfileView";
 
 type DemoProps = Omit<ComponentProps<typeof ProfileView>, "account">;
@@ -22,7 +23,7 @@ export function ProfileScreen(props: DemoProps) {
   }
 
   if (status === "ready" && me) {
-    return <ProfileView key={me.id} {...props} account={{ me, save }} />;
+    return <RealProfile key={me.id} demoProps={props} account={{ me, save }} />;
   }
 
   return (

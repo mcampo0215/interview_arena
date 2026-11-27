@@ -15,7 +15,7 @@ export default function ProfilePage() {
       <PageHeader
         eyebrow="Player card"
         title="Profile"
-        description="Your player card. Accounts can save a display name, avatar color, and rating visibility. Match history and achievements stay demo data until ranked duels go live."
+        description="Your account, ranked rating progression, real match history, and achievements earned from verified play. Signed-out visitors can explore a labelled demo profile."
       />
       <ProfileScreen
         defaultName={PROFILE.displayName}

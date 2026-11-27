@@ -64,10 +64,13 @@ export function assertSameOrigin(request: Request): void {
   }
 }
 
-export async function requireUser(request: Request): Promise<{ id: string }> {
+export async function requireSession(request: Request) {
   const session = await auth.api.getSession({ headers: request.headers });
   if (!session) throw new ApiError(401, "unauthenticated", "Sign in to continue.");
-  return { id: session.user.id };
+  return session;
+}
+export async function requireUser(request: Request): Promise<{id:string}> {
+  return { id: (await requireSession(request)).user.id };
 }
 
 export async function parseJson<T>(request: Request, schema: ZodType<T>, maxBytes = MAX_JSON_BYTES): Promise<T> {

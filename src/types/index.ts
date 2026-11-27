@@ -36,6 +36,8 @@ export interface DemoOpponent extends DuelPlayer {
 }
 
 export interface LeaderboardEntry {
+  rank?: number;
+  draws?: number;
   handle: string;
   rating: number;
   wins: number;
@@ -67,10 +69,11 @@ export interface Tournament {
 }
 
 export interface MatchRecord {
-  id: number;
+  id: number | string;
+  ranked?: boolean;
   opponent: string;
   problemSlug: string;
-  outcome: "Win" | "Loss";
+  outcome: "Win" | "Loss" | "Draw" | "Cancelled";
   ratingDelta: number;
   durationLabel: string;
 }

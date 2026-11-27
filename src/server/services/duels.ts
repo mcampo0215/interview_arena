@@ -4,6 +4,7 @@ import { prisma } from "@/server/db/client";
 import type { Prisma, Duel } from "@/generated/prisma/client";
 import { ApiError } from "@/server/api/errors";
 import type { DuelDTO, RoomInput } from "@/lib/validation/duel";
+import { recordRankedResult } from "./ratings";
 import type { Problem, Topic } from "@/types";
 type Tx = Prisma.TransactionClient;
 export const OPEN_STATES = ["waiting", "countdown", "active", "judging_pending"];
@@ -25,9 +26,10 @@ export async function duelEvent(tx: Tx, id: string, kind: string, actorId: strin
 }
 async function finish(tx: Tx, duel: Duel, now: Date, reason: string, winnerId: string | null, cancelled = false) {
   if (terminal(duel)) return duel;
-  await tx.duel.update({ where: { id: duel.id }, data: {
+  const result = await tx.duel.update({ where: { id: duel.id }, data: {
     state: cancelled ? "cancelled" : "completed", winnerId, reason, finishedAt: now,
   } });
+  await recordRankedResult(tx, result, now);
   await tx.activeDuelSeat.deleteMany({ where: { duelId: duel.id } });
   await duelEvent(tx, duel.id, "match_ended");
   return tx.duel.findUniqueOrThrow({ where: { id: duel.id } });
@@ -36,7 +38,7 @@ async function realtimeHealthy(tx: Tx, now: Date) {
   const control = await tx.realtimeControl.findUnique({ where: { id: "local" } });
   return !!control && now.getTime() - control.heartbeatAt.getTime() <= 15_000;
 }
-async function requireServices(tx: Tx, now: Date) {
+export async function requireServices(tx: Tx, now: Date) {
   const gate = await tx.judgeControl.findUnique({ where: { id: "local" } });
   if (!await realtimeHealthy(tx, now) || !gate?.enabled || !gate.heartbeatAt || now.getTime() - gate.heartbeatAt.getTime() > 20_000) throw unavailable();
   return gate;
@@ -106,6 +108,10 @@ async function limit(userId: string, action: "create" | "join") {
   });
   if (!allowed) throw new ApiError(429, "rate_limited", "Room limit reached. Try again later.");
 }
+async function assertNotQueued(tx: Tx, userId: string, now: Date) {
+  const queued = await tx.rankedQueue.findFirst({ where: { userId, state: "waiting", heartbeatAt: { gt: new Date(now.getTime() - 20_000) } } });
+  if (queued) throw conflict("Leave the ranked queue before creating or joining a friend room.");
+}
 async function freeSeat(tx: Tx, userId: string, now: Date) {
   const seat = await tx.activeDuelSeat.findUnique({ where: { userId } });
   if (seat) {
@@ -119,32 +125,46 @@ export async function createRoom(userId: string, input: RoomInput) {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(739421, 5)`;
     const previous = await tx.duel.findUnique({ where: { creatorId_idempotencyKey: { creatorId: userId, idempotencyKey: input.idempotencyKey } } });
     if (previous) {
-      if (previous.difficulty !== input.difficulty) throw conflict("This request key was already used with another difficulty.");
+      if (previous.kind !== "private" || previous.difficulty !== input.difficulty) throw conflict("This request key was already used with another difficulty.");
       return { id: previous.id };
     }
     const now = await dbNow(tx);
     const gate = await requireServices(tx, now);
+    await assertNotQueued(tx, userId, now);
     await freeSeat(tx, userId, now);
     if (await tx.duel.count({ where: { state: { in: OPEN_STATES } } }) >= 100) throw unavailable();
-    const choices = await tx.problem.findMany({ where: { isActive: true, difficulty: input.difficulty }, orderBy: { ordinal: "asc" },
-      select: { id: true, slug: true, title: true, topic: true, difficulty: true, estimatedMinutes: true, summary: true,
-        statement: true, constraints: true, hints: true, starterCode: true, suiteHash: true,
-        testCases: { where: { isSample: true }, orderBy: { ordinal: "asc" }, select: { displayInput: true, displayExpected: true, explanation: true } },
-        _count: { select: { testCases: { where: { isSample: false } } } } } });
-    if (!choices.length) throw unavailable();
-    const { id: problemId, suiteHash, testCases, _count, ...content } = choices[randomInt(choices.length)];
-    const publicProblem: Problem = { ...content, topic: content.topic as Topic, hiddenTestCount: _count.testCases,
-      sampleTests: testCases.map((s) => ({ input: s.displayInput ?? "", expected: s.displayExpected ?? "", ...(s.explanation ? { explanation: s.explanation } : {}) })) };
-    const id = randomUUID();
-    await tx.duel.create({ data: { id, creatorId: userId, idempotencyKey: input.idempotencyKey,
-      inviteCode: randomBytes(16).toString("hex"), difficulty: input.difficulty, problemId, suiteHash,
-      runtimeVersion: gate.runtimeVersion, policyVersion: gate.policyVersion, publicProblem: publicProblem as unknown as Prisma.InputJsonValue,
-      createdAt: now, expiresAt: new Date(now.getTime() + 600_000),
-      participants: { create: { userId, seat: 0, lastSeenAt: now } },
-      seats: { create: { userId } }, events: { create: { sequence: 1, kind: "room_created", actorId: userId, at: now } } } });
-    return { id };
+    return createPinnedDuel(tx, userId, input, now, gate);
   });
 }
+export async function createPinnedDuel(tx: Tx, userId: string, input: RoomInput, now: Date,
+  gate: { runtimeVersion: string; policyVersion: string }, guestId?: string) {
+    const choices = await tx.problem.findMany({ where: { isActive: true, difficulty: input.difficulty }, orderBy: { ordinal: "asc" },
+    select: { id: true, slug: true, title: true, topic: true, difficulty: true, estimatedMinutes: true, summary: true,
+      statement: true, constraints: true, hints: true, starterCode: true, suiteHash: true,
+      testCases: { where: { isSample: true }, orderBy: { ordinal: "asc" }, select: { displayInput: true, displayExpected: true, explanation: true } },
+      _count: { select: { testCases: { where: { isSample: false } } } } } });
+  if (!choices.length) throw unavailable();
+  const { id: problemId, suiteHash, testCases, _count, ...content } = choices[randomInt(choices.length)];
+  const publicProblem: Problem = { ...content, topic: content.topic as Topic, hiddenTestCount: _count.testCases,
+    sampleTests: testCases.map((s) => ({ input: s.displayInput ?? "", expected: s.displayExpected ?? "", ...(s.explanation ? { explanation: s.explanation } : {}) })) };
+  const id = randomUUID();
+  await tx.duel.create({ data: { id, creatorId: userId, idempotencyKey: input.idempotencyKey,
+    inviteCode: randomBytes(16).toString("hex"), difficulty: input.difficulty, problemId, suiteHash,
+    runtimeVersion: gate.runtimeVersion, policyVersion: gate.policyVersion, publicProblem: publicProblem as unknown as Prisma.InputJsonValue,
+    createdAt: now, expiresAt: new Date(now.getTime() + 600_000),
+    participants: { create: { userId, seat: 0, lastSeenAt: now } },
+    seats: { create: { userId } }, events: { create: { sequence: 1, kind: "room_created", actorId: userId, at: now } } } });
+
+  if (guestId) {
+    await tx.duel.update({ where: { id }, data: { kind: "ranked", state: "countdown", startsAt: new Date(now.getTime() + 4000),
+      deadlineAt: new Date(now.getTime() + 4000 + { Easy: 600, Medium: 900, Hard: 1200 }[input.difficulty] * 1000) } });
+    await tx.duelParticipant.create({ data: { duelId: id, userId: guestId, seat: 1, lastSeenAt: now } });
+    await tx.activeDuelSeat.create({ data: { userId: guestId, duelId: id } });
+    await duelEvent(tx, id, "match_found");
+  }
+  return { id };
+}
+
 export async function joinRoom(userId: string, code: string) {
   await limit(userId, "join");
   return prisma.$transaction(async (tx) => {
@@ -160,6 +180,7 @@ export async function joinRoom(userId: string, code: string) {
     if (duel.state !== "waiting" || now >= duel.expiresAt) throw new ApiError(404, "not_found", "Invite unavailable or expired.");
     const gate = await requireServices(tx, now);
     if (duel.runtimeVersion !== gate.runtimeVersion || duel.policyVersion !== gate.policyVersion) throw unavailable();
+    await assertNotQueued(tx, userId, now);
     await freeSeat(tx, userId, now);
     // freeSeat may advance another room only; this waiting row remains exclusively locked.
     const startsAt = new Date(now.getTime() + 4000);
@@ -182,8 +203,9 @@ export async function getDuel(userId: string, id: string): Promise<DuelDTO> {
     const events = await tx.duelEvent.findMany({ where: { duelId: id }, orderBy: { sequence: "desc" }, take: 50,
       select: { sequence: true, kind: true, actorId: true, at: true } });
     const latest = await tx.duel.findUniqueOrThrow({ where: { id } });
-    return { version: 1, id, sequence: latest.sequence, serverTime: now.toISOString(), state: duel.state as DuelDTO["state"],
-      difficulty: duel.difficulty, inviteCode: duel.creatorId === userId && duel.state === "waiting" ? duel.inviteCode : null,
+    const rating = await tx.ratingEvent.findUnique({ where: { duelId_userId: { duelId: id, userId } }, select: { delta: true, after: true } });
+    return { version: 1, id, kind: duel.kind as "private" | "ranked", ratingDelta: rating?.delta ?? 0, ratingAfter: rating?.after ?? null, sequence: latest.sequence, serverTime: now.toISOString(), state: duel.state as DuelDTO["state"],
+      difficulty: duel.difficulty, inviteCode: duel.kind === "private" && duel.creatorId === userId && duel.state === "waiting" ? duel.inviteCode : null,
       expiresAt: duel.expiresAt.toISOString(), startsAt: duel.startsAt?.toISOString() ?? null, deadlineAt: duel.deadlineAt?.toISOString() ?? null,
       winnerId: duel.winnerId, reason: duel.reason,
       problem: duel.startsAt && now >= duel.startsAt ? duel.publicProblem as unknown as Problem : null,
@@ -203,7 +225,7 @@ export async function forfeitDuel(userId: string, id: string) {
     const now = await dbNow(tx);
     duel = await advanceDuel(tx, duel, now);
     if (terminal(duel)) return;
-    const beforeStart = !duel.startsAt || now < duel.startsAt;
+    const beforeStart = duel.kind === "private" && (!duel.startsAt || now < duel.startsAt);
     await finish(tx, duel, now, beforeStart ? "room_cancelled" : "forfeit",
       beforeStart ? null : players.find((p) => p.userId !== userId)!.userId, beforeStart);
   });

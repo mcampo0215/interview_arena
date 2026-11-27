@@ -8,8 +8,8 @@ import { cn } from "@/lib/cn";
 import { tierFor } from "@/lib/rank";
 import type { LeaderboardEntry, RankTier } from "@/types";
 
-type TierFilter = "all" | RankTier;
-type SortKey = "rating" | "wins" | "streak" | "winrate";
+export type TierFilter = "all" | RankTier;
+export type SortKey = "rating" | "wins" | "streak" | "winrate";
 
 const TIER_OPTIONS: readonly { value: TierFilter; label: string }[] = [
   { value: "all", label: "All tiers" },
@@ -26,7 +26,7 @@ const SORT_LABEL: Record<SortKey, string> = {
   winrate: "Win rate",
 };
 
-const winRate = (entry: LeaderboardEntry) => entry.wins / Math.max(1, entry.wins + entry.losses);
+const winRate = (entry: LeaderboardEntry) => entry.wins / Math.max(1, entry.wins + entry.losses + (entry.draws ?? 0));
 
 function Streak({ value }: { value: number }) {
   if (value === 0) return <span className="text-muted">—</span>;
@@ -40,20 +40,27 @@ function Streak({ value }: { value: number }) {
   );
 }
 
-export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] }) {
-  const [query, setQuery] = useState("");
-  const [tier, setTier] = useState<TierFilter>("all");
-  const [sort, setSort] = useState<SortKey>("rating");
+export interface RemoteLeaderboard {
+  query:string;tier:TierFilter;sort:SortKey;total:number;loading:boolean;error:string;more:boolean;
+  onQuery:(v:string)=>void;onTier:(v:TierFilter)=>void;onSort:(v:SortKey)=>void;loadMore:()=>void;
+}
+export function Leaderboard({ entries, remote }: { entries: readonly LeaderboardEntry[]; remote?:RemoteLeaderboard }) {
+  const [localQuery, setLocalQuery] = useState("");
+  const [localTier, setLocalTier] = useState<TierFilter>("all");
+  const [localSort, setLocalSort] = useState<SortKey>("rating");
+  const query=remote?.query??localQuery, tier=remote?.tier??localTier, sort=remote?.sort??localSort;
+  const setQuery=remote?.onQuery??setLocalQuery, setTier=remote?.onTier??setLocalTier, setSort=remote?.onSort??setLocalSort;
   const searchId = useId();
   const sortId = useId();
 
   // Rank is always the rating position, regardless of filters or sort.
   const ranked = useMemo(
-    () => [...entries].sort((a, b) => b.rating - a.rating).map((entry, index) => ({ ...entry, rank: index + 1, tier: tierFor(entry.rating) })),
-    [entries],
+    () => [...entries].sort((a, b) => b.rating - a.rating).map((entry, index) => ({ ...entry, rank: remote ? entry.rank ?? index+1 : index + 1, tier: tierFor(entry.rating) })),
+    [entries,remote],
   );
 
   const visible = useMemo(() => {
+    if(remote) return ranked;
     const needle = query.trim().toLowerCase();
     const rows = ranked.filter((row) => (!needle || row.handle.includes(needle)) && (tier === "all" || row.tier === tier));
     const by: Record<SortKey, (a: (typeof rows)[number], b: (typeof rows)[number]) => number> = {
@@ -63,13 +70,13 @@ export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] 
       winrate: (a, b) => winRate(b) - winRate(a),
     };
     return [...rows].sort(by[sort]);
-  }, [ranked, query, tier, sort]);
+  }, [ranked, query, tier, sort, remote]);
 
   const podium = ranked.slice(0, 3);
 
   return (
     <div className="space-y-10">
-      <ol aria-label="Top three demo players" className="grid gap-4 sm:grid-cols-3">
+      <ol aria-label="Leading players in this view" className="grid gap-4 sm:grid-cols-3">
         {podium.map((row) => (
           <li
             key={row.handle}
@@ -125,9 +132,10 @@ export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] 
       </div>
 
       <p role="status" className="font-mono text-sm font-semibold">
-        Showing {visible.length} of {ranked.length} demo players
+        {remote?.loading ? "Loading · " : ""}Showing {visible.length} of {remote?.total ?? ranked.length} {remote ? "ranked players" : "demo players"}
       </p>
 
+      {remote?.error ? <p role="alert">{remote.error}</p> : null}
       {visible.length === 0 ? (
         <div className="grid place-items-center gap-3 rounded-3xl border-2 border-dashed border-ink/20 px-6 py-14 text-center">
           <p className="font-display text-2xl uppercase">No players match</p>
@@ -145,7 +153,7 @@ export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] 
       ) : (
         <div className="overflow-hidden rounded-3xl border border-line">
           <table className="w-full text-left text-sm">
-            <caption className="sr-only">Demo leaderboard</caption>
+            <caption className="sr-only">{remote ? "Ranked leaderboard" : "Demo leaderboard"}</caption>
             <thead className="bg-paper-deep font-mono text-[11px] uppercase tracking-widest text-muted">
               <tr>
                 <th scope="col" className="w-14 px-4 py-3">Rank</th>
@@ -167,7 +175,7 @@ export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] 
                     <span className="flex items-center gap-3">
                       <RankEmblem tier={row.tier} size="sm" />
                       <span className="min-w-0">
-                        <span className="block truncate">{row.isYou ? "You (demo player)" : row.handle}</span>
+                        <span className="block max-w-[7rem] truncate sm:max-w-none">{row.isYou ? (remote ? `You (@${row.handle})` : "You (demo player)") : row.handle}</span>
                         <span className="block font-mono text-[11px] font-normal text-muted">{row.tier}</span>
                       </span>
                     </span>
@@ -188,6 +196,7 @@ export function Leaderboard({ entries }: { entries: readonly LeaderboardEntry[] 
           </table>
         </div>
       )}
+      {remote?.more ? <button disabled={remote.loading} onClick={remote.loadMore} className="rounded-full border-2 border-ink px-5 py-2 font-bold">Load more players</button> : null}
     </div>
   );
 }

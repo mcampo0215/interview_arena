@@ -3,6 +3,7 @@ import { io, type Socket } from "socket.io-client";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { startRealtime } from "../../services/realtime/server";
+import { enqueueRanked } from "@/server/services/ranked-queue";
 import { createRoom, joinRoom, getDuel } from "@/server/services/duels";
 import { prisma } from "@/server/db/client";
 import { Client, ORIGIN, resetUsers } from "../helpers/client";
@@ -62,6 +63,13 @@ describe("actual authenticated Socket.IO connections (controlled judge health)",
     const denied = event<{ message: string }>(socket, "duel_error");
     socket.emit("subscribe", id);
     expect((await denied).message).toContain("unavailable");
+    const dave=new Client();await dave.signUp("dave");
+    const user=(await prisma.user.findUniqueOrThrow({where:{handle:"dave"}})).id;
+    const session=(await prisma.session.findFirstOrThrow({where:{userId:user}})).id;
+    const ticket=await enqueueRanked(user,session,"Easy",randomUUID());
+    const forbiddenQueue=event<{message:string}>(socket,"duel_error");
+    socket.emit("watch_queue",ticket.id);
+    expect((await forbiddenQueue).message).toContain("unavailable");
   });
   it("delivers both perspectives, handles multiple tabs, reconnects and rechecks revoked sessions", async () => {
     const { ada, bob, a, b, id } = await setupPlayers();

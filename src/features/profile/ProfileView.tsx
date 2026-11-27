@@ -23,7 +23,7 @@ const AVATAR_COLORS = [
 ] as const;
 
 type AvatarColor = (typeof AVATAR_COLORS)[number]["value"];
-type HistoryFilter = "all" | "Win" | "Loss";
+type HistoryFilter = "all" | "Win" | "Loss" | "Draw" | "Cancelled";
 
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -183,7 +183,7 @@ export function ProfileView({
             </div>
           </fieldset>
           <label htmlFor={ids.rating} className="flex items-center justify-between gap-3 text-sm font-bold">
-            Show rating on card
+            Show rating publicly
             <input
               id={ids.rating}
               type="checkbox"
@@ -245,11 +245,11 @@ export function ProfileView({
             Rank progression
           </h2>
           <span className="font-mono text-xs text-muted">
-            {saved ? "Demo data until ranked duels go live · " : ""}Last {history.length} demo matches
+            {saved ? "Verified ranked rating history" : `Last ${history.length} demo matches`}
           </span>
         </div>
         <div className="rounded-3xl border border-line bg-surface p-4 sm:p-6">
-          <RatingChart history={history} />
+          <RatingChart history={history} demo={!saved} />
         </div>
       </section>
 
@@ -267,11 +267,12 @@ export function ProfileView({
                 { value: "all", label: "All" },
                 { value: "Win", label: "Wins" },
                 { value: "Loss", label: "Losses" },
+                ...(saved ? [{value:"Draw" as const,label:"Draws"},{value:"Cancelled" as const,label:"Cancelled"}] : []),
               ]}
             />
           </div>
           <p role="status" className="font-mono text-xs text-muted">
-            {visibleMatches.length} demo matches · simulated opponents
+            {visibleMatches.length} {saved ? "loaded real matches" : "demo matches · simulated opponents"}
           </p>
           <ol className="grid gap-2">
             {visibleMatches.map((match) => (
@@ -283,12 +284,13 @@ export function ProfileView({
                     {match.problemTitle}
                   </Link>
                 </div>
-                <span className="font-mono text-xs text-muted">#{match.id} · {match.durationLabel}</span>
+                <span className="font-mono text-xs text-muted">{saved ? (match.ranked ? "Ranked" : "Unranked") : "#"+match.id} · {match.durationLabel}</span>
+                {saved ? <Link href={`/duel?match=${match.id}`} className="text-xs font-bold underline">View result</Link> : null}
                 <span
                   className={cn("w-12 text-right font-mono text-sm font-bold tabular-nums", match.ratingDelta < 0 && "text-muted")}
                   aria-label={`Rating ${match.ratingDelta > 0 ? "plus" : "minus"} ${Math.abs(match.ratingDelta)}`}
                 >
-                  {match.ratingDelta > 0 ? "+" : "−"}
+                  {match.ratingDelta > 0 ? "+" : match.ratingDelta < 0 ? "−" : ""}
                   {Math.abs(match.ratingDelta)}
                 </span>
               </li>
@@ -303,7 +305,7 @@ export function ProfileView({
                 Achievements
               </h2>
               <span className="font-mono text-xs text-muted">
-                {saved ? "Demo · " : ""}
+                {saved ? "Verified · " : ""}
                 {unlocked} / {achievements.length}
               </span>
             </div>
@@ -331,7 +333,7 @@ export function ProfileView({
             </ul>
           </section>
 
-          <section aria-labelledby="strengths-title" className="space-y-4">
+          {!saved ? <section aria-labelledby="strengths-title" className="space-y-4">
             <h2 id="strengths-title" className="font-display text-3xl uppercase">
               Top topics
             </h2>
@@ -350,7 +352,7 @@ export function ProfileView({
               Full skill profile in Coach
               <ArrowUpRight aria-hidden="true" className="size-4" />
             </Link>
-          </section>
+          </section> : <p className="text-sm text-muted">Topic coaching will use real attempt data in Phase 7.</p>}
         </div>
       </div>
     </div>

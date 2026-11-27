@@ -5,7 +5,8 @@ A competition-first software engineering interview practice platform. The fronte
 - **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
 - **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
 - **Private friend duels:** real authenticated rooms, synchronized server time, isolated Python judging, reconnects, forfeits, and saved unranked results. Requires the separate local duel service.
-- **Still simulated:** bot opponents, public/ranked matchmaking, rankings, tournaments, coaching, and profile history/charts.
+- **Ranked competition:** real difficulty/rating matchmaking, atomic Elo settlement, public paginated rankings, and private match/rating history plus earned achievements.
+- **Still simulated:** bot opponents, tournaments, coaching, home previews, and signed-out demo profile data.
 
 The product and backend specifications are kept as local, untracked documents.
 
@@ -94,7 +95,7 @@ Open `/duel`, sign in, choose a difficulty, and create a private room. Open its 
 - Run checks samples and cannot win. Submit may be retried after wrong answers, subject to the existing judge quotas. Code must arrive within the match window, using the PostgreSQL clock. Earliest received accepted final Submit wins, after earlier pending finals resolve. Exact millisecond receipt ties across players draw.
 - At deadline, on-time pending finals receive up to five minutes to finish. No accepted final means a draw. A relevant terminal judge error, exhausted infrastructure grace, or realtime outage voids the match; ratings never change for private rooms.
 - Disconnection gives 60 seconds while the clock continues. Pending final verdicts resolve before a disconnect loss. Both players absent past grace cancels the match. Leaving during countdown cancels; an explicit active-match forfeit awards the opponent the win.
-- PostgreSQL persists states, participants, a monotonic event sequence, and one terminal result. Snapshots contain current authority plus the most recent 50 coarse events; reconnect fetches a complete snapshot rather than assuming event delivery. Keep a result URL to revisit it; profile match-history integration is Phase 5.
+- PostgreSQL persists states, participants, a monotonic event sequence, and one terminal result. Snapshots contain current authority plus the most recent 50 coarse events; reconnect fetches a complete snapshot rather than assuming event delivery. Keep a result URL to revisit it; signed-in profile history now includes real private and ranked results.
 - Socket handshakes require the app Origin and a session cookie. Sessions and membership are checked again on subscriptions and before emissions. Up to four sockets/account, 512 total connections, 30 packets/10 seconds/socket, 4 KiB inbound packets, and bounded handshake rates. No bearer credentials in URLs, editor tracking, opponent code, detailed failures, hidden outputs, or private email.
 - One realtime service holds a PostgreSQL advisory execution slot. It advances rooms even without clients. Missing health rejects new rooms; stale health voids live rooms before recovery. HTTP polling recovers snapshots if sockets disconnect, but does not count as presence.
 - The service uses the application database credentials for shared auth and duel transactions. The judge worker retains its separate restricted role and receives no new table privileges. No Redis, cloud service, firewall change, or LAN binding was added.
@@ -102,6 +103,25 @@ Open `/duel`, sign in, choose a difficulty, and create a private room. Open its 
 `node scripts/duel-browser-qa.mjs` runs two actual Edge contexts against the running local app/judge/duel service, submits authored correct Python through gVisor, checks both outcomes, and deletes only its uniquely named QA accounts. Proof and screenshots stay ignored under `.judge/`.
 
 Socket.IO is pinned to 4.8.4 (server and client). Its [middleware](https://socket.io/docs/v4/middlewares/) authenticates connections; explicit [allowRequest origin checks](https://socket.io/docs/v4/handling-cors/) also cover WebSockets.
+
+## Local ranked competition (Phase 5)
+
+Use the same app, judge worker, and duel service terminals shown above. Apply `npm.cmd run db:deploy` before starting after an upgrade. No new dependencies, Redis, system setup, or public exposure were added in this phase.
+
+- Sign in at `/duel`, choose difficulty, and select **Find ranked opponent**. A second account in the same queue is needed; there is no fake-player fallback. The separate demo-bot button remains available.
+- One waiting ticket or active duel per account, shared with private-room admission. Tickets use UUID idempotency keys. Cancelling a stale ticket cannot cancel a newer search; a match that already formed must use the duel's explicit forfeit.
+- The queue is PostgreSQL-backed and serialized with room admission. Matching starts with the oldest eligible ticket and requires the same difficulty and a rating difference within 200, widening by 50 every 15 seconds to 600. At most 100 accounts wait.
+- Sessions must be valid. Heartbeat runs every five seconds; 20 seconds without refresh expires the search, as does ten minutes total wait. Session revocation removes its ticket. Queue entry requests are capped at 10/minute/account; heartbeat requests at 30/minute/account.
+- Authenticated `watch_queue(ticketId)` sockets receive owner-only `queue_snapshot` updates. Successful pairing notifies both users immediately, then uses the existing four-second synchronized countdown and pinned judge policy.
+- Ranked wins use Elo K=32, initial rating 1200: round the winner's expected gain once and apply its negative to the loser. Transfers are bounded by the loser's available points (minimum rating zero). Draws have zero rating change; ranked draws reset streaks. Active/countdown ranked forfeits count as losses. Private/bot/voided matches never change ratings.
+- Terminal result, both rating-ledger rows, profile ratings, ranked statistics and seat release commit together. Unique duel/player keys and row locks prevent duplicate settlement. Direct ledger updates/deletes are rejected; parent-record cascades support account/QA cleanup.
+- `/rankings` contains only accounts with an actual completed ranked match and public rating enabled. Search, tier and all four sort orders run on the server. Rating/handle ties are deterministic; opaque keyset cursors bind the active filters. Global public rating rank stays visible under sorting/filtering. Standings are live, so scores may change between pages.
+- Signed-in `/profile` uses owner-only, paginated match and rating history. Private matches appear without a rating change; cancelled matches are labelled. Empty rating history displays the real current rating rather than a fabricated chart.
+- Six achievements use verified evidence: first accepted solution, first completed duel, first ranked win, three consecutive ranked wins, Gold, and Platinum. Grants persist once; `earnedAt` records first server verification, including older evidence checked on a profile read. No editor surveillance or guessed skill scores.
+
+Run `node scripts/ranked-browser-qa.mjs` with the three services running for two actual Edge sessions, real Python acceptance, +16/-16 settlement, history/standings reconciliation, rating privacy, Activity draft/reconnect, and five-width/two-theme checks. Proof remains ignored at `.judge/ranked-browser-qa.json`. The script only creates/deletes its own `qa_p5_` accounts.
+
+Public deployment and collusion/anti-cheat/load/backup/privacy-deletion policy reviews remain separate work. Email verification/reset are still off; no public matchmaking hosting was enabled.
 
 ## Problems and judge suites
 
@@ -128,11 +148,11 @@ Backend: Socket.IO 4.8.4 (separate local duel service) · Better Auth 1.7 (email
 | `/` | Kinetic hero (orbit radar, floating cards, simulated ticker with pause control), previews linking to each area |
 | `/practice` | 18 original problems from the database; search, topic, and difficulty filters and sorting; empty state. Signed in: your progress and a status filter. Signed out: a sign-in prompt |
 | `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, real Run/Submit console (requires the local judge worker) |
-| `/duel` | Real private unranked friend rooms: invite, synchronized start/deadline, Python editor, live coarse activity, reconnect, forfeit, and persisted results. The separate bot flow remains explicitly simulated |
+| `/duel` | Real ranked matchmaking and private unranked rooms, synchronized clocks, Python editor/judging, coarse live activity, reconnect/forfeit, persisted results and ranked Elo. Demo bot remains labelled |
 | `/tournaments` | Local registration and waitlist, animated 8-player bracket with step-through and replay |
-| `/rankings` | Demo leaderboard with podium, search, tier filter, sorting |
+| `/rankings` | Real ranked standings, global rank, server search/tier/sort, stable cursor pagination, public-rating visibility and an honest empty state |
 | `/coach` | Illustrative skill profile with filter, drill recommendations, sample post-match feedback |
-| `/profile` | Signed in: saved name, avatar color, and rating visibility with your real handle and rating. Signed out: demo card with local-only personalization. Chart, history, achievements, and topics are demo data |
+| `/profile` | Signed in: saved settings, real ranked rating chart, paginated real match history/results, and earned achievements. Signed out: clearly labelled demo profile. Topic coaching remains Phase 7 |
 | `/sign-up`, `/sign-in` | Account creation (display name, permanent handle, email, password) and sign-in; `?next=` returns to a same-site page |
 
 The header shows an account menu (profile, sign out) or a Sign in link; the mobile menu has the same actions. A light/dark theme switch lives in the header, mobile menu, and footer (choice saved in `localStorage` under `theme`).
@@ -156,6 +176,13 @@ All `/api/v1` responses are JSON with an `x-request-id` header. Private response
 | `GET /api/v1/duels/current` | Caller's open room snapshot or null |
 | `GET /api/v1/duels/:id` | Participant-only no-store snapshot, server time, sequence and bounded coarse feed; other users get 404 |
 | `POST /api/v1/duels/:id/forfeit` | Participant and same-origin; empty JSON body; authoritative, idempotent cancellation/forfeit |
+| `POST/GET /api/v1/duels/queue` | Session required. POST strict `{difficulty,idempotencyKey}` joins or replays a ticket; GET returns the caller's waiting ticket or null |
+| `POST /api/v1/duels/queue/:id/heartbeat` | Owner session, same origin, empty JSON body; refreshes a waiting ticket or returns its terminal state |
+| `DELETE /api/v1/duels/queue/:id` | Owner session and same origin; ticket-bound cancellation; an already matched ticket returns its match |
+| `GET /api/v1/rankings` | Real public standings. Strict `q,tier,sort,limit,cursor`; hidden ratings excluded; no-store for viewer-specific isYou |
+| `GET /api/v1/me/matches` | Owner-only real private/ranked history, `limit,cursor`; no source, hidden results or opponent rating history |
+| `GET /api/v1/me/rating-history` | Owner-only immutable ranked ledger projection, `limit,cursor` |
+| `GET /api/v1/me/achievements` | Owner-only server-verified achievements and grant timestamps |
 
 User identity always comes from the session cookie, never from the request body. Handles are permanent; attempts to change one through the auth API are rejected.
 
@@ -183,7 +210,7 @@ tests/            unit and integration tests (Vitest)
 
 - **Code execution and judging are real when the local verified judge is active.** An inactive or unhealthy judge returns an explicit service error. There is no simulated fallback. The hidden-test counts are the real seeded suite sizes.
 - **Private friend duels are real and unranked.** The separate demo bot follows a deterministic script and remains labelled simulated; its editor does not execute code.
-- **Players, rankings, tournaments, coach, and profile history:** fictional data. Tournament registration, signed-out personalization, and editor drafts live in React state or Monaco's in-memory models and reset on reload.
+- **Tournaments, coach, home previews and signed-out profile:** labelled fictional demo data. Ranked/private results, signed-in history, rating charts and earned achievements now come from real records.
 - **Email:** verification and password reset are not available until an email provider is chosen.
 
 ## Backend integration points
@@ -203,11 +230,11 @@ tests/            unit and integration tests (Vitest)
 
 ## QA status
 
-- The Phase 4 checks cover lint, TypeScript, 143 deterministic/API/socket tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
+- The Phase 5 checks cover lint, TypeScript, 158 deterministic/API/socket tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
 - Frontend sweep (Phase 5) of 8 screens × 5 widths (360, 390, 768, 1024, 1440) × 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve. Re-run with the account pages included: no overflow or page errors at 360–1440 px in both themes.
 - Computed WCAG AA text contrast passes on every screen and duel state in both themes (the spec's secondary gray was darkened slightly from `#70746C` to `#666A62` to reach 4.5:1).
 - Keyboard: skip link first, visible focus on every stop, focus-trapped matchmaking dialog with Escape, Escape-closable mobile and account menus.
-- Motion honors `prefers-reduced-motion`; homepage loops pause when offscreen or via the "Pause animations" control; duel timers pause when the route is hidden.
+- Motion honors `prefers-reduced-motion`; homepage loops pause when offscreen or via the "Pause animations" control; only demo duel timers pause when the route is hidden. Real match clocks continue.
 
 ## Known limitations
 

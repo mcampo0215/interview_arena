@@ -5,6 +5,7 @@ import { auth } from "../../src/server/auth/auth";
 import { env } from "../../src/server/env";
 import { getDuel, heartbeatRealtime, setPresence, sweepDuels } from "../../src/server/services/duels";
 import { duelIdSchema } from "../../src/lib/validation/duel";
+import { getQueue,matchRankedQueue } from "../../src/server/services/ranked-queue";
 import { prisma } from "../../src/server/db/client";
 
 export async function startRealtime(port = 3001) {
@@ -32,7 +33,7 @@ export async function startRealtime(port = 3001) {
       callback(null, bucket.count <= 120);
     },
   });
-  const connections = new Map<string, { socket: Socket; userId: string; headers: Headers; duelId?: string }>();
+  const connections = new Map<string, { socket: Socket; userId: string; headers: Headers; duelId?: string; queueId?: string }>();
   function hasOther(userId: string, duelId: string, socketId: string) {
     return [...connections.values()].some((c) => c.socket.id !== socketId && c.userId === userId && c.duelId === duelId);
   }
@@ -58,7 +59,7 @@ export async function startRealtime(port = 3001) {
     } catch { next(new Error("Session unavailable.")); }
   });
   io.on("connection", (socket) => {
-    const c = { socket, userId: socket.data.userId as string, headers: socket.data.headers as Headers, duelId: undefined as string | undefined };
+    const c = { socket, userId: socket.data.userId as string, headers: socket.data.headers as Headers, duelId: undefined as string | undefined, queueId: undefined as string | undefined };
     connections.set(socket.id, c);
     let packetWindow = Date.now(), packetCount = 0;
     socket.use((_packet, next) => {
@@ -83,6 +84,15 @@ export async function startRealtime(port = 3001) {
       } catch { if (socket.connected) socket.emit("duel_error", { message: "Room unavailable. Refresh your session or invite." }); }
       finally { subscribing = false; }
     });
+    socket.on("watch_queue", async (raw:unknown) => {
+      try {
+        const id=duelIdSchema.parse(raw);
+        const session=await auth.api.getSession({headers:c.headers});
+        if(session?.user.id!==c.userId){socket.disconnect(true);return;}
+        const snapshot=await getQueue(c.userId,id);
+        if(socket.connected){c.queueId=id;socket.emit("queue_snapshot",snapshot);}
+      } catch { if(socket.connected)socket.emit("duel_error",{message:"Queue unavailable."}); }
+    });
     socket.on("disconnect", () => {
       connections.delete(socket.id);
       void leave(c);
@@ -94,9 +104,14 @@ export async function startRealtime(port = 3001) {
   async function tick() {
     await heartbeatRealtime();
     await sweepDuels();
+    await matchRankedQueue();
     for (const c of connections.values()) {
       const session = await auth.api.getSession({ headers: c.headers });
       if (session?.user.id !== c.userId) { c.socket.disconnect(true); continue; }
+      if(c.queueId) {
+        try { const queue=await getQueue(c.userId,c.queueId); if(c.socket.connected)c.socket.emit("queue_snapshot",queue); }
+        catch { c.queueId=undefined; }
+      }
       if (!c.duelId) continue;
       try {
         await setPresence(c.userId, c.duelId, true);

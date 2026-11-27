@@ -31,19 +31,19 @@ export function PrivateRoomView({ data, live, busy, onForfeit, onCopy, onLobby, 
   const other = data.participants.find((p) => !p.isYou);
   const beforeStart = data.state === "waiting" || data.state === "countdown";
   if (data.state === "completed" || data.state === "cancelled") return <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-3xl space-y-6 px-4 py-16 text-center">
-    <p className="font-mono text-xs uppercase tracking-widest">Private · Unranked · Saved result</p>
+    <p className="font-mono text-xs uppercase tracking-widest">{data.kind==="ranked"?"Ranked":"Private · Unranked"} · Saved result</p>
     <h1 className="font-display text-5xl uppercase">{data.state === "cancelled" ? "Duel cancelled" : !data.winnerId ? "Draw" : data.winnerId === you?.userId ? "You win" : "Opponent wins"}</h1>
-    <p className="text-muted">{data.reason?.replaceAll("_", " ")}. Ratings unchanged.</p>
+    <p className="text-muted">{data.reason?.replaceAll("_", " ")}. {data.kind==="ranked"&&data.state==="completed" ? `Rating ${data.ratingAfter} (${data.ratingDelta>0?"+":""}${data.ratingDelta})` : "Ratings unchanged."}</p>
     <p>{you?.displayName} vs {other?.displayName ?? "Waiting for a friend"}</p>
     {data.problem ? <p>{data.problem.title}</p> : null}
     <p className="text-sm text-muted">This result is stored. Keep this page URL to return to it.</p>
-    <div className="flex flex-wrap justify-center gap-3"><Button disabled={busy} onClick={onRematch}>Create rematch room</Button><Button variant="secondary" onClick={onLobby}>Back to lobby</Button></div>
+    <div className="flex flex-wrap justify-center gap-3"><Button disabled={busy} onClick={onRematch}>{data.kind==="ranked"?"Play again":"Create rematch room"}</Button><Button variant="secondary" onClick={onLobby}>Back to lobby</Button></div>
   </motion.section>;
   const invite = data.inviteCode ? "http://localhost:3000/duel?invite=" + data.inviteCode : "";
   return <div className="flex flex-col">
     <div className="theme-light border-b border-editor-line bg-editor px-4 py-4 text-paper">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-        <div><p className="font-mono text-[11px] uppercase tracking-widest text-lime">Private duel · Unranked</p>
+        <div><p className="font-mono text-[11px] uppercase tracking-widest text-lime">{data.kind==="ranked"?"Ranked duel":"Private duel · Unranked"}</p>
           <p className="font-bold">{you?.displayName} <span className="px-2 text-paper/50">VS</span> {other?.displayName ?? "Waiting for friend"}</p>
           <p className="text-xs text-paper/60">{other ? other.connected ? "Opponent connected" : "Opponent disconnected · 60-second grace; clock continues" : "Invite expires in 10 minutes"}</p></div>
         <div className="flex items-center gap-3">{data.state !== "waiting" ? <Clock room={data} /> : null}
