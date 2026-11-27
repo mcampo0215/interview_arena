@@ -6,7 +6,8 @@ A competition-first software engineering interview practice platform. The fronte
 - **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
 - **Private friend duels:** real authenticated rooms, synchronized server time, isolated Python judging, reconnects, forfeits, and saved unranked results. Requires the separate local duel service.
 - **Ranked competition:** real difficulty/rating matchmaking, atomic Elo settlement, public paginated rankings, and private match/rating history plus earned achievements.
-- **Still simulated:** bot opponents, tournaments, coaching, home previews, and signed-out demo profile data.
+- **Tournaments:** real eight-player scheduled events, registration/waitlist/check-in, ready rounds, judged matches, persisted bracket and champion. Tournament matches are unranked.
+- **Still simulated:** bot opponents, coaching, home previews, and signed-out demo profile data.
 
 The product and backend specifications are kept as local, untracked documents.
 
@@ -123,6 +124,33 @@ Run `node scripts/ranked-browser-qa.mjs` with the three services running for two
 
 Public deployment and collusion/anti-cheat/load/backup/privacy-deletion policy reviews remain separate work. Email verification/reset are still off; no public matchmaking hosting was enabled.
 
+
+## Local tournaments (Phase 6)
+
+Use the same app, judge worker, and duel service. Apply `npm.cmd run db:deploy` before starting after an upgrade. Tournaments are unranked: every result leaves Elo unchanged.
+
+An organizer schedules events through a local maintenance command using application database access. There is no browser admin role or public event-creation endpoint. To schedule a real event fifteen minutes ahead:
+
+```powershell
+$tournamentStart = (Get-Date).ToUniversalTime().AddMinutes(15).ToString("o")
+node scripts/tournament-admin.mjs create --approved-local-admin --name "Local eight" --difficulty Easy --starts-at "$tournamentStart"
+```
+
+Keep the returned event UUID. The same command supports `reschedule --id UUID --starts-at ISO`, `retry --id UUID`, and `cancel --id UUID --reason "Organizer cancellation"`; each requires `--approved-local-admin`. Create accepts an optional `--id UUID` for idempotency. Schedules must be 30 seconds to 90 days ahead; at most 20 events may be open. Rescheduling is limited to registration before anyone checks in. Cancellation and retry are audited; private operator notes are never returned to viewers.
+
+- At `/tournaments`, signed-in players register for eight seats, then a FIFO waitlist of up to sixteen. Withdrawal before start promotes the next waiting player; rejoining loses priority. Registration and check-in persist across reloads.
+- Check-in opens ten minutes before start. Both registered and waiting players can check in. Check-in reserves the account: leave any ranked queue or active duel first; private/ranked admission and another tournament check-in are blocked until release.
+- At start, checked-in registered players take priority, followed by checked-in waiters. Exactly eight real attendees are required; otherwise the event cancels. An unavailable service gets up to sixty seconds at start before cancellation. No fake entrants or seeded demo events are inserted.
+- Entrants are seeded by internal rating descending, then registration time and ID. Quarterfinals are 1v8, 4v5, 3v6, 2v7. The public bracket shows handles and seeds, including users who hide rating numbers; numeric ratings stay private.
+- Each round has a sixty-second ready window. Both players confirm readiness and enter an actual pinned Python duel with the existing countdown, deadlines, receipt ordering and judge policy. A single ready player advances on a documented no-show; neither ready pauses the bracket.
+- Only recorded winners advance, once. Draws, service failures and scheduler interruptions pause the bracket rather than fabricate winners. Existing match clocks continue during a bracket pause. Organizer retry resets readiness and creates a new attempt; each slot permits three launched attempts. A pause expires after thirty minutes and cancels the event.
+- Real duel forfeits can decide a match. Completed bracket winners are immutable; a completed champion cannot be revoked by cancellation. Eliminated players and all terminal-event reservations are released.
+- PostgreSQL persists entries, exclusive reservations, seven bracket slots, duel-attempt history, champion and organizer audit. Admission, tournament and duel locks use a consistent order. The restricted judge worker has no new privileges.
+- Tournament mutations require a session, exact Origin and strict empty JSON, with thirty actions/minute/account. Public snapshots expose only seeded handles and coarse bracket state; current duel IDs are visible only to their participants. Responses are no-store, with sequence and server time.
+- Authenticated `watch_tournament(UUID)` sockets receive personalized `tournament_snapshot` updates with session rechecks. HTTP polling and complete snapshots recover missed events. No opponent code, credentials, private notes or hidden-test diagnostics are broadcast.
+
+`node scripts/tournament-browser-qa.mjs` uses nine actual Edge contexts, independently authenticated accounts, real scheduled check-in/start, waitlist promotion, seven accepted Python submissions through gVisor, saved champion, privacy/no-Elo checks and five widths in both themes. Signup uses explicitly controlled IP fixtures. The script deletes only its uniquely named QA event/accounts; proof and screenshots remain ignored under `.judge/`.
+
 ## Problems and judge suites
 
 - **Public content** (titles, statements, displayed samples, hints, starter code) is authored in [src/data/problems.ts](./src/data/problems.ts).
@@ -149,7 +177,7 @@ Backend: Socket.IO 4.8.4 (separate local duel service) · Better Auth 1.7 (email
 | `/practice` | 18 original problems from the database; search, topic, and difficulty filters and sorting; empty state. Signed in: your progress and a status filter. Signed out: a sign-in prompt |
 | `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, real Run/Submit console (requires the local judge worker) |
 | `/duel` | Real ranked matchmaking and private unranked rooms, synchronized clocks, Python editor/judging, coarse live activity, reconnect/forfeit, persisted results and ranked Elo. Demo bot remains labelled |
-| `/tournaments` | Local registration and waitlist, animated 8-player bracket with step-through and replay |
+| `/tournaments` | Real schedule, persistent registration/waitlist/check-in, ready controls, judged unranked matches and saved eight-player bracket/champion |
 | `/rankings` | Real ranked standings, global rank, server search/tier/sort, stable cursor pagination, public-rating visibility and an honest empty state |
 | `/coach` | Illustrative skill profile with filter, drill recommendations, sample post-match feedback |
 | `/profile` | Signed in: saved settings, real ranked rating chart, paginated real match history/results, and earned achievements. Signed out: clearly labelled demo profile. Topic coaching remains Phase 7 |
@@ -183,6 +211,11 @@ All `/api/v1` responses are JSON with an `x-request-id` header. Private response
 | `GET /api/v1/me/matches` | Owner-only real private/ranked history, `limit,cursor`; no source, hidden results or opponent rating history |
 | `GET /api/v1/me/rating-history` | Owner-only immutable ranked ledger projection, `limit,cursor` |
 | `GET /api/v1/me/achievements` | Owner-only server-verified achievements and grant timestamps |
+| `GET /api/v1/tournaments` | Public schedule; strict `filter,limit,cursor`; no-store viewer registration and counts |
+| `GET /api/v1/tournaments/:id/bracket` | Public seeded handles and coherent seven-slot snapshot; caller-only readiness and private duel links |
+| `POST/DELETE /api/v1/tournaments/:id/registration` | Session, exact Origin, strict empty JSON; persistent registration/waitlist or pre-start withdrawal |
+| `POST /api/v1/tournaments/:id/registration/check-in` | Session and same origin, empty JSON; ten-minute window and exclusive competition reservation |
+| `POST /api/v1/tournaments/:id/matches/:matchId/ready` | Pair participant, same origin, empty JSON; server-controlled round readiness |
 
 User identity always comes from the session cookie, never from the request body. Handles are permanent; attempts to change one through the auth API are rejected.
 
@@ -210,7 +243,7 @@ tests/            unit and integration tests (Vitest)
 
 - **Code execution and judging are real when the local verified judge is active.** An inactive or unhealthy judge returns an explicit service error. There is no simulated fallback. The hidden-test counts are the real seeded suite sizes.
 - **Private friend duels are real and unranked.** The separate demo bot follows a deterministic script and remains labelled simulated; its editor does not execute code.
-- **Tournaments, coach, home previews and signed-out profile:** labelled fictional demo data. Ranked/private results, signed-in history, rating charts and earned achievements now come from real records.
+- **Coach, home previews and signed-out profile:** labelled fictional demo data. Tournaments now use real scheduled events and persisted results. Ranked/private results, signed-in history, rating charts and earned achievements now come from real records.
 - **Email:** verification and password reset are not available until an email provider is chosen.
 
 ## Backend integration points
@@ -224,11 +257,13 @@ tests/            unit and integration tests (Vitest)
 | `duelMachine.ts` `TICK` and opponent script | Server-authoritative clock and real-time room events (WebSocket) |
 | `getOutcome()` | Outcome from judge verdicts plus timing; server-side Elo rating updates |
 | `DuelLobby` demo room code | Invite and private-room API |
-| `data/competition.ts` | Tournaments API (registration, bracket generation, results) and rankings API (pagination; add timeframe tabs once real data exists) |
+| `data/competition.ts` | Done: real tournaments, brackets and rankings APIs; demo fixtures remain separate |
 | `data/profile.ts` | Match history and achievements (account and profile persistence are done) |
 | `SKILLS` and `SAMPLE_FEEDBACK` | Analytics and AI coach service grounded in judged results. Complexity feedback needs a specified judging method, not an LLM guess |
 
 ## QA status
+
+- Phase 6 adds 18 tournament integration tests and a personalized socket test: the full suite passes 179 tests in 10 files, including two actual gVisor/worker tests. Lint, TypeScript, eighteen deterministic judge suites and production hidden-test leak scanning pass. Time/no-show/infrastructure integration cases use explicitly controlled fixtures; browser match verdicts execute actual Python.
 
 - The Phase 5 checks cover lint, TypeScript, 158 deterministic/API/socket tests, two opt-in real sandbox/worker integration tests, all 18 deterministic suites, and the production build/hidden-test leak scan. Sandbox verification exercises all 561 cases plus adversarial fixtures. Every page still prerenders, and the API routes are dynamic.
 - Frontend sweep (Phase 5) of 8 screens × 5 widths (360, 390, 768, 1024, 1440) × 2 themes on the production build: no console or hydration errors, no horizontal overflow, one `h1` per page, no unnamed controls, all 25 internal links resolve. Re-run with the account pages included: no overflow or page errors at 360–1440 px in both themes.

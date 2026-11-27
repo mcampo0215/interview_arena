@@ -10,7 +10,7 @@ export function SiteFooter() {
           <p className="font-display text-xl uppercase">InterviewArena</p>
           <p className="text-sm text-muted">
             Software engineering interview practice, in early development. Accounts, profiles, and the problem catalog are
-            real. Practice, ranked duels, private friend rooms, rankings, and signed-in match history use real local services. Bot opponents, tournaments, coaching, and home previews remain labelled demo data.
+            real. Practice, ranked duels, private friend rooms, tournaments, rankings, and signed-in match history use real local services. Bot opponents, coaching, and home previews remain labelled demo data.
           </p>
         </div>
         <div className="flex flex-col gap-4 md:items-end">

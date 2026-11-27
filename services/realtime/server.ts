@@ -6,6 +6,8 @@ import { env } from "../../src/server/env";
 import { getDuel, heartbeatRealtime, setPresence, sweepDuels } from "../../src/server/services/duels";
 import { duelIdSchema } from "../../src/lib/validation/duel";
 import { getQueue,matchRankedQueue } from "../../src/server/services/ranked-queue";
+import { sweepTournaments } from "../../src/server/services/tournament-engine";
+import { getTournament } from "../../src/server/services/tournament-queries";
 import { prisma } from "../../src/server/db/client";
 
 export async function startRealtime(port = 3001) {
@@ -33,7 +35,7 @@ export async function startRealtime(port = 3001) {
       callback(null, bucket.count <= 120);
     },
   });
-  const connections = new Map<string, { socket: Socket; userId: string; headers: Headers; duelId?: string; queueId?: string }>();
+  const connections = new Map<string, { socket: Socket; userId: string; headers: Headers; duelId?: string; queueId?: string; tournamentId?: string }>();
   function hasOther(userId: string, duelId: string, socketId: string) {
     return [...connections.values()].some((c) => c.socket.id !== socketId && c.userId === userId && c.duelId === duelId);
   }
@@ -59,7 +61,7 @@ export async function startRealtime(port = 3001) {
     } catch { next(new Error("Session unavailable.")); }
   });
   io.on("connection", (socket) => {
-    const c = { socket, userId: socket.data.userId as string, headers: socket.data.headers as Headers, duelId: undefined as string | undefined, queueId: undefined as string | undefined };
+    const c = { socket, userId: socket.data.userId as string, headers: socket.data.headers as Headers, duelId: undefined as string | undefined, queueId: undefined as string | undefined, tournamentId: undefined as string | undefined };
     connections.set(socket.id, c);
     let packetWindow = Date.now(), packetCount = 0;
     socket.use((_packet, next) => {
@@ -93,6 +95,14 @@ export async function startRealtime(port = 3001) {
         if(socket.connected){c.queueId=id;socket.emit("queue_snapshot",snapshot);}
       } catch { if(socket.connected)socket.emit("duel_error",{message:"Queue unavailable."}); }
     });
+    socket.on("watch_tournament",async(raw:unknown)=>{
+      try{
+        const id=duelIdSchema.parse(raw),session=await auth.api.getSession({headers:c.headers});
+        if(session?.user.id!==c.userId){socket.disconnect(true);return;}
+        const snapshot=await getTournament(c.userId,id);
+        if(socket.connected){c.tournamentId=id;socket.emit("tournament_snapshot",snapshot);}
+      }catch{if(socket.connected)socket.emit("duel_error",{message:"Tournament unavailable."});}
+    });
     socket.on("disconnect", () => {
       connections.delete(socket.id);
       void leave(c);
@@ -104,6 +114,7 @@ export async function startRealtime(port = 3001) {
   async function tick() {
     await heartbeatRealtime();
     await sweepDuels();
+    await sweepTournaments();
     await matchRankedQueue();
     for (const c of connections.values()) {
       const session = await auth.api.getSession({ headers: c.headers });
@@ -111,6 +122,10 @@ export async function startRealtime(port = 3001) {
       if(c.queueId) {
         try { const queue=await getQueue(c.userId,c.queueId); if(c.socket.connected)c.socket.emit("queue_snapshot",queue); }
         catch { c.queueId=undefined; }
+      }
+      if(c.tournamentId){
+        try{const snapshot=await getTournament(c.userId,c.tournamentId);if(c.socket.connected)c.socket.emit("tournament_snapshot",snapshot);}
+        catch{c.tournamentId=undefined;}
       }
       if (!c.duelId) continue;
       try {
@@ -152,7 +167,7 @@ export async function startRealtime(port = 3001) {
 }
 export async function main() {
   const service = await startRealtime();
-  console.log("[realtime] private unranked duels at 127.0.0.1:" + service.port);
+  console.log("[realtime] duels and unranked tournaments at 127.0.0.1:" + service.port);
   let stopping = false;
   const stop = async () => { if (stopping) return; stopping = true; await service.stop(); await prisma.$disconnect(); };
   process.once("SIGINT", () => void stop());

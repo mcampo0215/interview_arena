@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Crown, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
+import type { TournamentDTO } from "@/lib/validation/tournament";
 import type { Bracket as BracketData } from "@/types";
 
 const ROUND_NAMES = ["Quarterfinals", "Semifinals", "Final"] as const;
@@ -16,6 +17,7 @@ const FIRST_ROUND_PAIRS = [
 ] as const;
 
 interface Slot {
+  entryId?: string | null;
   handle: string | null;
   seed: number | null;
 }
@@ -43,32 +45,33 @@ function buildRounds(bracket: BracketData): Slot[][][] {
   return rounds;
 }
 
-export function Bracket({ name, bracket }: { name: string; bracket: BracketData }) {
+export function Bracket({ name, bracket = {seeds:[],winners:[]}, live }: { name: string; bracket?: BracketData; live?: TournamentDTO }) {
   const played = bracket.winners.length;
   const [revealed, setRevealed] = useState(played);
   const [replaying, setReplaying] = useState(false);
-  const rounds = buildRounds(bracket);
-  const champion = revealed >= ROUND_NAMES.length ? bracket.winners[ROUND_NAMES.length - 1]?.[0] : undefined;
+  const rounds:Slot[][][]=live?ROUND_NAMES.map((_,round)=>live.matches.filter(m=>m.round===round).map(m=>
+    [m.aEntryId,m.bEntryId].map(entryId=>{const player=live.players.find(p=>p.id===entryId);return {entryId,handle:player?.handle??null,seed:player?.seed??null};}))):buildRounds(bracket);
+  const champion = live ? live.players.find(p=>p.id===live.championEntryId)?.handle : revealed >= ROUND_NAMES.length ? bracket.winners[ROUND_NAMES.length - 1]?.[0] : undefined;
 
   useEffect(() => {
-    if (!replaying || revealed >= played) return;
+    if (live || !replaying || revealed >= played) return;
     const id = setTimeout(() => {
       setRevealed(revealed + 1);
       if (revealed + 1 >= played) setReplaying(false);
     }, 900);
     return () => clearTimeout(id);
-  }, [replaying, revealed, played]);
+  }, [replaying, revealed, played, live]);
 
-  const stage = revealed === 0 ? "Draw" : revealed >= ROUND_NAMES.length ? "Champion crowned" : `After ${ROUND_NAMES[revealed - 1]}`;
+  const stage = live ? (live.state==="completed"?"Champion crowned":live.state==="paused"?"Paused":"Live bracket") : revealed === 0 ? "Draw" : revealed >= ROUND_NAMES.length ? "Champion crowned" : `After ${ROUND_NAMES[revealed - 1]}`;
 
   return (
     <section aria-label={`${name} bracket`} className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p role="status" className="font-mono text-sm font-semibold">
           Showing: {stage}
-          {played < ROUND_NAMES.length ? ` · ${played} of ${ROUND_NAMES.length} rounds played (simulated)` : ""}
+          {!live && played < ROUND_NAMES.length ? ` · ${played} of ${ROUND_NAMES.length} rounds played (simulated)` : ""}
         </p>
-        <div className="flex flex-wrap gap-2">
+        {!live ? <div className="flex flex-wrap gap-2">
           <Button
             variant="secondary"
             aria-label="Previous round"
@@ -98,17 +101,18 @@ export function Bracket({ name, bracket }: { name: string; bracket: BracketData 
             <Play aria-hidden="true" className="size-4" />
             Replay rounds
           </Button>
-        </div>
+        </div> : null}
       </div>
 
       <div className="grid gap-6 md:grid-cols-[repeat(3,minmax(0,1fr))_minmax(0,0.8fr)] md:gap-4">
         {rounds.map((matches, roundIndex) => (
-          <div key={ROUND_NAMES[roundIndex]} className="flex flex-col">
+          <div key={ROUND_NAMES[roundIndex]} className="flex min-w-0 flex-col">
             <h3 className="mb-3 font-mono text-xs font-bold uppercase tracking-[0.2em] text-muted">{ROUND_NAMES[roundIndex]}</h3>
             <ol className="flex flex-1 flex-col justify-around gap-3">
               {matches.map((slots, matchIndex) => {
-                const visible = roundIndex === 0 || revealed >= roundIndex;
-                const winner = revealed > roundIndex ? bracket.winners[roundIndex]?.[matchIndex] : undefined;
+                const current=live?.matches.find(m=>m.round===roundIndex&&m.position===matchIndex);
+                const visible = !!live || roundIndex === 0 || revealed >= roundIndex;
+                const winner = live ? live.players.find(p=>p.id===current?.winnerEntryId)?.handle : revealed > roundIndex ? bracket.winners[roundIndex]?.[matchIndex] : undefined;
                 return (
                   <li key={matchIndex} className="rounded-2xl border-2 border-ink/15 bg-surface p-2">
                     <span className="sr-only">
@@ -119,8 +123,8 @@ export function Bracket({ name, bracket }: { name: string; bracket: BracketData 
                     <ul aria-hidden="true" className="grid gap-1">
                       {slots.map((slot, side) => {
                         const handle = visible ? slot.handle : null;
-                        const won = winner !== undefined && handle === winner;
-                        const lost = winner !== undefined && handle !== null && handle !== winner;
+                        const won = winner !== undefined && (live ? current?.winnerEntryId === slot.entryId : handle === winner);
+                        const lost = winner !== undefined && handle !== null && (live ? current?.winnerEntryId !== slot.entryId : handle !== winner);
                         return (
                           <motion.li
                             key={side}
@@ -137,6 +141,7 @@ export function Bracket({ name, bracket }: { name: string; bracket: BracketData 
                         );
                       })}
                     </ul>
+                    {current ? <p className="px-2.5 pt-1 font-mono text-[10px] text-muted">{current.state.replaceAll("_"," ")}{current.reason ? " · "+current.reason.replaceAll("_"," ") : ""}</p> : null}
                   </li>
                 );
               })}
@@ -155,14 +160,14 @@ export function Bracket({ name, bracket }: { name: string; bracket: BracketData 
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ opacity: 0 }}
                   transition={{ type: "spring", stiffness: 240, damping: 15 }}
-                  className="space-y-2"
+                  className="min-w-0 max-w-full space-y-2"
                 >
                   <Crown aria-hidden="true" className="mx-auto size-8 fill-lime text-ink" />
-                  <p className="font-display text-xl uppercase">{champion}</p>
+                  <p className="break-all font-display text-xl uppercase">{champion}</p>
                 </motion.div>
               ) : (
                 <motion.p key="tbd" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-muted">
-                  {played < ROUND_NAMES.length ? "Still being played (simulated)" : "To be decided"}
+                  {live ? (live.state==="cancelled" ? "No champion awarded" : "Awaiting real match results") : played < ROUND_NAMES.length ? "Still being played (simulated)" : "To be decided"}
                 </motion.p>
               )}
             </AnimatePresence>

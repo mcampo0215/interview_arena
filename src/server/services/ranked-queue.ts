@@ -35,6 +35,7 @@ export async function enqueueRanked(userId: string, sessionId: string, difficult
       if (existing.userId !== userId || existing.difficulty !== difficulty) throw new ApiError(409,"conflict","This queue key was already used.");
       return;
     }
+    if (await tx.tournamentSeat.findUnique({where:{userId}})) throw new ApiError(409,"conflict","Leave your tournament check-in before joining a ranked queue.");
     if (await tx.activeDuelSeat.findUnique({ where: { userId } })) throw new ApiError(409,"conflict","Finish or leave your current duel first.");
     if (await tx.rankedQueue.findFirst({ where: { userId, state: "waiting" } })) throw new ApiError(409,"conflict","You already have a ranked queue entry.");
     if (await tx.rankedQueue.count({ where: { state: "waiting" } }) >= 100) throw new ApiError(503,"service_unavailable","The ranked queue is full.");
@@ -88,7 +89,7 @@ export async function matchRankedQueue() {
       const second = entries.find((e) => !used.has(e.id) && e.userId !== first.userId && e.difficulty === first.difficulty &&
         e.user.profile && Math.abs(e.user.profile.rating-first.user.profile!.rating) <= tolerance);
       if (!second) continue;
-      if (await tx.activeDuelSeat.count({ where: { userId: { in: [first.userId,second.userId] } } })) continue;
+      if (await tx.activeDuelSeat.count({ where: { userId: { in: [first.userId,second.userId] } } }) || await tx.tournamentSeat.count({where:{userId:{in:[first.userId,second.userId]}}})) continue;
       if (await tx.duel.count({ where: { state: { in: ["waiting","countdown","active","judging_pending"] } } }) >= 100) break;
       const { id } = await createPinnedDuel(tx,first.userId,{ difficulty: first.difficulty,idempotencyKey: "ranked:"+first.id },now,gate,second.userId);
       await tx.rankedQueue.updateMany({ where: { id: { in: [first.id,second.id] } }, data: { state: "matched",duelId: id } });

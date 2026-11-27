@@ -109,6 +109,7 @@ async function limit(userId: string, action: "create" | "join") {
   if (!allowed) throw new ApiError(429, "rate_limited", "Room limit reached. Try again later.");
 }
 async function assertNotQueued(tx: Tx, userId: string, now: Date) {
+  if(await tx.tournamentSeat.findUnique({where:{userId}})) throw conflict("Leave your tournament check-in before creating or joining another duel.");
   const queued = await tx.rankedQueue.findFirst({ where: { userId, state: "waiting", heartbeatAt: { gt: new Date(now.getTime() - 20_000) } } });
   if (queued) throw conflict("Leave the ranked queue before creating or joining a friend room.");
 }
@@ -137,7 +138,7 @@ export async function createRoom(userId: string, input: RoomInput) {
   });
 }
 export async function createPinnedDuel(tx: Tx, userId: string, input: RoomInput, now: Date,
-  gate: { runtimeVersion: string; policyVersion: string }, guestId?: string) {
+  gate: { runtimeVersion: string; policyVersion: string }, guestId?: string, kind: "ranked" | "tournament" = "ranked") {
     const choices = await tx.problem.findMany({ where: { isActive: true, difficulty: input.difficulty }, orderBy: { ordinal: "asc" },
     select: { id: true, slug: true, title: true, topic: true, difficulty: true, estimatedMinutes: true, summary: true,
       statement: true, constraints: true, hints: true, starterCode: true, suiteHash: true,
@@ -156,7 +157,7 @@ export async function createPinnedDuel(tx: Tx, userId: string, input: RoomInput,
     seats: { create: { userId } }, events: { create: { sequence: 1, kind: "room_created", actorId: userId, at: now } } } });
 
   if (guestId) {
-    await tx.duel.update({ where: { id }, data: { kind: "ranked", state: "countdown", startsAt: new Date(now.getTime() + 4000),
+    await tx.duel.update({ where: { id }, data: { kind, state: "countdown", startsAt: new Date(now.getTime() + 4000),
       deadlineAt: new Date(now.getTime() + 4000 + { Easy: 600, Medium: 900, Hard: 1200 }[input.difficulty] * 1000) } });
     await tx.duelParticipant.create({ data: { duelId: id, userId: guestId, seat: 1, lastSeenAt: now } });
     await tx.activeDuelSeat.create({ data: { userId: guestId, duelId: id } });
@@ -204,7 +205,8 @@ export async function getDuel(userId: string, id: string): Promise<DuelDTO> {
       select: { sequence: true, kind: true, actorId: true, at: true } });
     const latest = await tx.duel.findUniqueOrThrow({ where: { id } });
     const rating = await tx.ratingEvent.findUnique({ where: { duelId_userId: { duelId: id, userId } }, select: { delta: true, after: true } });
-    return { version: 1, id, kind: duel.kind as "private" | "ranked", ratingDelta: rating?.delta ?? 0, ratingAfter: rating?.after ?? null, sequence: latest.sequence, serverTime: now.toISOString(), state: duel.state as DuelDTO["state"],
+    const tournamentAttempt=await tx.tournamentAttempt.findUnique({where:{duelId:id},select:{match:{select:{tournamentId:true}}}});
+    return { version: 1, tournamentId:tournamentAttempt?.match.tournamentId??null, id, kind: duel.kind as DuelDTO["kind"], ratingDelta: rating?.delta ?? 0, ratingAfter: rating?.after ?? null, sequence: latest.sequence, serverTime: now.toISOString(), state: duel.state as DuelDTO["state"],
       difficulty: duel.difficulty, inviteCode: duel.kind === "private" && duel.creatorId === userId && duel.state === "waiting" ? duel.inviteCode : null,
       expiresAt: duel.expiresAt.toISOString(), startsAt: duel.startsAt?.toISOString() ?? null, deadlineAt: duel.deadlineAt?.toISOString() ?? null,
       winnerId: duel.winnerId, reason: duel.reason,
@@ -271,4 +273,9 @@ export async function authorizeDuelSubmission(tx: Tx, userId: string, id: string
   const problem = duel.publicProblem as unknown as Problem;
   if (slug !== problem.slug) throw conflict("Submit the assigned duel problem.");
   return { duel, receivedAt: now };
+}
+
+export async function voidTournamentDuel(tx: Tx,duel: Duel,now: Date){
+ if(duel.kind!=="tournament")throw new Error("Not a tournament duel");
+ return finish(tx,duel,now,"tournament_cancelled",null,true);
 }

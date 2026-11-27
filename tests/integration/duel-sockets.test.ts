@@ -2,6 +2,9 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { io, type Socket } from "socket.io-client";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { createScheduledTournament } from "@/server/services/admin-tournaments";
+import { registerTournament } from "@/server/services/tournaments";
+import type { TournamentDTO } from "@/lib/validation/tournament";
 import { startRealtime } from "../../services/realtime/server";
 import { enqueueRanked } from "@/server/services/ranked-queue";
 import { createRoom, joinRoom, getDuel } from "@/server/services/duels";
@@ -92,6 +95,18 @@ describe("actual authenticated Socket.IO connections (controlled judge health)",
     await prisma.session.deleteMany({ where: { userId: a } });
     await disconnected;
     expect(one.connected).toBe(false);
+  });
+  it("streams public brackets with viewer-specific registration and no private match links",async()=>{
+    const {ada,bob,a}=await setupPlayers();
+    const id=randomUUID();
+    await createScheduledTournament({id,name:"Socket tournament",difficulty:"Easy",startsAt:new Date(Date.now()+120_000).toISOString()});
+    await registerTournament(a,id);
+    const one=await connect(ada),two=await connect(bob);
+    const mine=event<TournamentDTO>(one,"tournament_snapshot");one.emit("watch_tournament",id);
+    const other=event<TournamentDTO>(two,"tournament_snapshot");two.emit("watch_tournament",id);
+    expect((await mine).registration?.status).toBe("registered");
+    const view=await other;expect(view.registration).toBeNull();expect(view.matches.every(m=>m.duelId===null)).toBe(true);
+    expect(JSON.stringify(view)).not.toMatch(/email|source|sessionId|suiteHash|userId/);
   });
   it("bounds connections per account and disconnects packet floods", async () => {
     const { ada } = await setupPlayers();

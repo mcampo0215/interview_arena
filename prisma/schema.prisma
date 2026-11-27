@@ -27,6 +27,7 @@ model User {
   progress      UserProblemProgress[]
   submissions   Submission[]
   duelParticipants DuelParticipant[]
+  tournamentEntries TournamentEntry[]
   queueEntries RankedQueue[]
 
   @@map("user")
@@ -281,6 +282,7 @@ model JudgeControl {
 }
 
 model Duel {
+  tournamentAttempts TournamentAttempt[]
   kind String @default("private")
   id String @id @default(uuid())
   creatorId String
@@ -393,4 +395,88 @@ model UserAchievement {
   earnedAt DateTime @default(now()) @db.Timestamptz(3)
   @@id([userId,key])
   @@map("user_achievement")
+}
+
+model Tournament {
+ id String @id
+ name String
+ difficulty Difficulty
+ state String @default("registration")
+ startsAt DateTime @db.Timestamptz(3)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ startedAt DateTime? @db.Timestamptz(3)
+ finishedAt DateTime? @db.Timestamptz(3)
+ pausedAt DateTime? @db.Timestamptz(3)
+ lastTickAt DateTime? @db.Timestamptz(3)
+ championEntryId String?
+ reason String?
+ sequence Int @default(1)
+ entries TournamentEntry[]
+ matches TournamentMatch[]
+ seats TournamentSeat[]
+ @@index([state,startsAt])
+ @@map("tournament")
+}
+model TournamentEntry {
+ id String @id
+ tournamentId String
+ tournament Tournament @relation(fields:[tournamentId],references:[id],onDelete:Cascade)
+ userId String?
+ user User? @relation(fields:[userId],references:[id],onDelete:SetNull)
+ status String
+ place Int?
+ seed Int?
+ joinedAt DateTime @default(now()) @db.Timestamptz(3)
+ checkedInAt DateTime? @db.Timestamptz(3)
+ @@unique([tournamentId,userId])
+ @@unique([tournamentId,place])
+ @@unique([tournamentId,seed])
+ @@unique([tournamentId,id])
+ @@map("tournament_entry")
+}
+model TournamentSeat {
+ userId String @id
+ tournamentId String
+ tournament Tournament @relation(fields:[tournamentId],references:[id],onDelete:Cascade)
+ @@index([tournamentId])
+ @@map("tournament_seat")
+}
+model TournamentMatch {
+ id String @id
+ tournamentId String
+ tournament Tournament @relation(fields:[tournamentId],references:[id],onDelete:Cascade)
+ round Int
+ position Int
+ state String @default("waiting_players")
+ aEntryId String?
+ bEntryId String?
+ winnerEntryId String?
+ aReadyAt DateTime? @db.Timestamptz(3)
+ bReadyAt DateTime? @db.Timestamptz(3)
+ readyBy DateTime? @db.Timestamptz(3)
+ reason String?
+ attemptCount Int @default(0)
+ attempts TournamentAttempt[]
+ @@unique([tournamentId,round,position])
+ @@unique([tournamentId,id])
+ @@map("tournament_match")
+}
+model TournamentAttempt {
+ id String @id
+ matchId String
+ match TournamentMatch @relation(fields:[matchId],references:[id],onDelete:Cascade)
+ number Int
+ duelId String? @unique
+ duel Duel? @relation(fields:[duelId],references:[id],onDelete:SetNull)
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@unique([matchId,number])
+ @@map("tournament_attempt")
+}
+model TournamentAudit {
+ id Int @id @default(autoincrement())
+ tournamentId String
+ action String
+ note String?
+ createdAt DateTime @default(now()) @db.Timestamptz(3)
+ @@map("tournament_audit")
 }

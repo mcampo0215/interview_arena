@@ -1,142 +1,71 @@
 "use client";
-
-import { CalendarClock, Check, Trophy, Users } from "lucide-react";
-import { useRef, useState } from "react";
+import Link from "next/link";
+import { CalendarClock,Check,Trophy,Users } from "lucide-react";
+import { useRef } from "react";
 import { LiveDot } from "@/components/motion/LiveDot";
-import { Badge, DifficultyBadge } from "@/components/ui/Badge";
+import { Badge,DifficultyBadge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { cn } from "@/lib/cn";
-import type { Tournament, TournamentStatus } from "@/types";
+import { useTournaments } from "@/hooks/useTournaments";
 import { Bracket } from "./Bracket";
-
-const STATUS_LABEL: Record<TournamentStatus, string> = {
-  registration: "Registration open",
-  full: "Full · waitlist",
-  live: "Simulated live",
-  completed: "Completed",
-};
-
-export function TournamentBoard({ tournaments }: { tournaments: readonly Tournament[] }) {
-  const [joined, setJoined] = useState<ReadonlySet<string>>(new Set());
-  const [message, setMessage] = useState("");
-  const withBrackets = tournaments.filter((tournament) => tournament.bracket);
-  const [selected, setSelected] = useState(withBrackets[0]?.id ?? "");
-  const bracketRef = useRef<HTMLElement>(null);
-  const active = withBrackets.find((tournament) => tournament.id === selected);
-
-  function toggle(tournament: Tournament) {
-    const next = new Set(joined);
-    const waitlist = tournament.status === "full";
-    if (next.has(tournament.id)) {
-      next.delete(tournament.id);
-      setMessage(`${waitlist ? "Left the waitlist for" : "Withdrew from"} ${tournament.name} (demo).`);
-    } else {
-      next.add(tournament.id);
-      setMessage(`${waitlist ? "Joined the waitlist for" : "Registered for"} ${tournament.name} (demo, this tab only).`);
-    }
-    setJoined(next);
-  }
-
-  function viewBracket(id: string) {
-    setSelected(id);
-    bracketRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  return (
-    <div className="space-y-14">
-      <p role="status" className="sr-only">
-        {message}
-      </p>
-      <ul className="grid gap-5 md:grid-cols-2">
-        {tournaments.map((tournament) => {
-          const isJoined = joined.has(tournament.id);
-          const registered = tournament.registered + (isJoined && tournament.status === "registration" ? 1 : 0);
-          const fill = Math.round((registered / tournament.capacity) * 100);
-          return (
-            <li
-              key={tournament.id}
-              className={cn(
-                "flex flex-col justify-between gap-6 rounded-3xl border-2 p-6 transition-[box-shadow,border-color]",
-                isJoined ? "border-ink shadow-[6px_6px_0_0_var(--color-lime)]" : "border-ink/15",
-              )}
-            >
-              <div className="space-y-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge tone={tournament.status === "registration" ? "lime" : tournament.status === "live" ? "ink" : "neutral"}>
-                    {tournament.status === "live" ? <LiveDot className="size-2" /> : null}
-                    {STATUS_LABEL[tournament.status]}
-                  </Badge>
-                  <DifficultyBadge difficulty={tournament.difficulty} />
-                </div>
-                <h2 className="font-display text-2xl uppercase leading-tight sm:text-3xl">{tournament.name}</h2>
-                <dl className="grid gap-1.5 text-sm">
-                  <div className="flex items-center gap-2">
-                    <dt className="sr-only">Format</dt>
-                    <Trophy aria-hidden="true" className="size-4" />
-                    <dd>{tournament.format}</dd>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <dt className="sr-only">Schedule</dt>
-                    <CalendarClock aria-hidden="true" className="size-4" />
-                    <dd>{tournament.scheduleLabel}</dd>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <dt className="sr-only">Players</dt>
-                    <Users aria-hidden="true" className="size-4" />
-                    <dd>
-                      {registered} / {tournament.capacity} players
-                    </dd>
-                  </div>
-                </dl>
-                <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/10">
-                  <div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{ width: `${fill}%` }} />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3">
-                {tournament.status === "registration" || tournament.status === "full" ? (
-                  <Button variant={isJoined ? "secondary" : "primary"} aria-pressed={isJoined} onClick={() => toggle(tournament)}>
-                    {isJoined ? <Check aria-hidden="true" className="size-4" /> : null}
-                    {tournament.status === "full"
-                      ? isJoined
-                        ? "On waitlist · leave"
-                        : "Join waitlist"
-                      : isJoined
-                        ? "Registered · withdraw"
-                        : "Register"}
-                  </Button>
-                ) : (
-                  <Button variant="secondary" onClick={() => viewBracket(tournament.id)}>
-                    View bracket
-                  </Button>
-                )}
-                {isJoined ? <span className="font-mono text-xs text-muted">Demo only · not saved</span> : null}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-
-      {active?.bracket ? (
-        <section ref={bracketRef} aria-labelledby="bracket-title" className="scroll-mt-24 space-y-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="space-y-2">
-              <p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-muted">8-player bracket</p>
-              <h2 id="bracket-title" className="font-display text-3xl uppercase sm:text-4xl">
-                {active.name}
-              </h2>
-            </div>
-            <SegmentedControl
-              label="Choose bracket"
-              value={selected}
-              onChange={setSelected}
-              options={withBrackets.map((tournament) => ({ value: tournament.id, label: tournament.name }))}
-            />
-          </div>
-          <Bracket key={active.id} name={active.name} bracket={active.bracket} />
-        </section>
-      ) : null}
+export function TournamentBoard(){
+ const events=useTournaments(),bracketRef=useRef<HTMLElement>(null),active=events.active;
+ const ownEntry=active?.players.find(p=>p.isYou),ownMatch=active?.matches.find(m=>m.state!=="completed"&&[m.aEntryId,m.bEntryId].includes(ownEntry?.id??""));
+ function view(id:string){
+  events.select(id);bracketRef.current?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+ }
+ return <div className="space-y-14">
+  <p role="status" className="sr-only">{events.message}</p>
+  <div className="flex flex-wrap items-center justify-between gap-4">
+   <SegmentedControl label="Tournament view" value={events.filter} onChange={events.setFilter} options={[
+    {value:"upcoming",label:"Upcoming & live"},{value:"completed",label:"Finished"},{value:"all",label:"All events"}]} />
+   <Button variant="secondary" disabled={events.busy} onClick={events.refresh}>Refresh events</Button>
+  </div>
+  {events.error?<p role="alert" className="rounded-2xl border border-line p-4">{events.error}</p>:null}
+  {events.loading&&!events.error?<p role="status">Loading scheduled tournaments…</p>:null}
+  {events.page?.items.length===0?<div className="rounded-3xl border-2 border-dashed border-ink/20 p-10 text-center">
+   <h2 className="font-display text-2xl uppercase">No events scheduled</h2><p className="mt-2 text-muted">Check back for the next eight-player bracket.</p>
+  </div>:null}
+  <ul className="grid gap-5 md:grid-cols-2">{events.page?.items.map(row=>{
+   const t=active?.id===row.id?active:row,reg=t.registration;
+   const open=t.state==="registration"&&Date.parse(t.serverTime)<Date.parse(t.startsAt),joined=!!reg&&["registered","waitlist"].includes(reg.status);
+   const inWindow=open&&Date.parse(t.serverTime)>=Date.parse(t.startsAt)-600_000;
+   return <li key={t.id} className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-3xl border-2 p-6 transition-[box-shadow,border-color]",joined?"border-ink shadow-[6px_6px_0_0_var(--color-lime)]":"border-ink/15")}>
+    <div className="space-y-4">
+     <div className="flex flex-wrap items-center gap-2"><Badge tone={t.state==="registration"?"lime":t.state==="live"?"ink":"neutral"}>
+      {t.state==="live"?<LiveDot className="size-2" />:null}{t.state==="registration"?(t.registered>=8?"Full · waitlist":"Registration open"):t.state.replaceAll("_"," ")}
+     </Badge><DifficultyBadge difficulty={t.difficulty} /><span className="font-mono text-xs text-muted">Unranked</span></div>
+     <h2 className="break-words font-display text-2xl uppercase leading-tight sm:text-3xl">{t.name}</h2>
+     <dl className="grid gap-1.5 text-sm">
+      <div className="flex items-center gap-2"><dt className="sr-only">Format</dt><Trophy aria-hidden="true" className="size-4" /><dd>8-player single elimination</dd></div>
+      <div className="flex items-center gap-2"><dt className="sr-only">Start</dt><CalendarClock aria-hidden="true" className="size-4" /><dd><time dateTime={t.startsAt}>{new Date(t.startsAt).toLocaleString()}</time></dd></div>
+      <div className="flex items-center gap-2"><dt className="sr-only">Players</dt><Users aria-hidden="true" className="size-4" /><dd>{t.registered} / 8 players · {t.waitlisted} waiting · {t.checkedIn} checked in</dd></div>
+     </dl>
+     <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-ink/10"><div className="h-full rounded-full bg-ink transition-[width] duration-500" style={{width:Math.min(100,t.registered/8*100)+"%"}} /></div>
     </div>
-  );
+    <div className="space-y-3"><div className="flex flex-wrap gap-3">
+     {open?events.signedIn?<Button disabled={events.busy} variant={joined?"secondary":"primary"} aria-pressed={joined} onClick={()=>void events.act(t.id,joined?"withdraw":"register")}>
+      {joined?<Check aria-hidden="true" className="size-4" />:null}{joined?(reg?.status==="waitlist"?"On waitlist · leave":"Registered · withdraw"):(t.registered>=8?"Join waitlist":"Register")}
+     </Button>:<Link href={"/sign-in?next="+encodeURIComponent("/tournaments?event="+t.id)} className="rounded-full bg-ink px-5 py-2 font-bold text-paper">Sign in to register</Link>:null}
+     {joined&&open?<Button disabled={events.busy||!!reg?.checkedIn||!inWindow} variant="accent" onClick={()=>void events.act(t.id,"check-in")}>{reg?.checkedIn?"Checked in":"Check in"}</Button>:null}
+     <Button disabled={events.busy} variant="secondary" onClick={()=>view(t.id)}>View bracket</Button>
+    </div>{joined?<p className="font-mono text-xs text-muted">{reg?.status==="waitlist"?"Waitlist position "+reg.waitPosition+". ":""}{reg?.checkedIn?"Checked-in players are reserved for this tournament.":"Check in during the ten minutes before start."}</p>:null}</div>
+   </li>;
+  })}</ul>
+  {events.page?.nextCursor?<Button variant="secondary" disabled={events.busy} onClick={()=>void events.more()}>Load more events</Button>:null}
+  {active?<section ref={bracketRef} aria-labelledby="bracket-title" className="scroll-mt-24 space-y-6">
+   <div className="space-y-2"><p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-muted">8-player bracket · unranked</p>
+    <h2 id="bracket-title" className="break-words font-display text-3xl uppercase sm:text-4xl">{active.name}</h2></div>
+   <p className="text-sm text-muted">Check in before start. Your handle appears in the public seeded bracket. Confirm readiness within 60 seconds each round; one ready player advances on a no-show. Draws and service failures pause the bracket for organizer retry or cancellation. Elo is unchanged.</p>
+   {active.state==="paused"?<p role="status" className="rounded-2xl border-2 border-ink p-4">Tournament paused: {active.reason?.replaceAll("_"," ")}. Existing match clocks continue. Organizer retry or cancellation is required; a pause expires after 30 minutes.</p>:null}
+   {active.state==="cancelled"?<p role="status">Tournament cancelled: {active.reason?.replaceAll("_"," ")}. No champion was awarded.</p>:null}
+   {ownMatch?<div className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-ink bg-surface p-4">
+    <p role="status" className="text-sm font-bold">Your round: {["Quarterfinals","Semifinals","Final"][ownMatch.round]} · {ownMatch.state.replaceAll("_"," ")}{ownMatch.readyBy&&ownMatch.state==="ready"?" · Ready by "+new Date(ownMatch.readyBy).toLocaleTimeString():""}</p>
+    {ownMatch.canReady?<Button variant="accent" disabled={events.busy||ownMatch.youReady} onClick={()=>void events.act(active.id,"ready",ownMatch.id)}>{ownMatch.youReady?"Ready · waiting":"I am ready"}</Button>:null}
+    {ownMatch.duelId?<Link href={"/duel?match="+encodeURIComponent(ownMatch.duelId)} className="rounded-full bg-lime px-5 py-2 font-bold text-on-lime">Open your match</Link>:null}
+   </div>:null}
+   {active.matches.length?<Bracket name={active.name} live={active} />:<p className="text-sm text-muted">The bracket is drawn at the scheduled start when eight players have checked in.</p>}
+  </section>:null}
+ </div>;
 }

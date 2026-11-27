@@ -1,21 +1,9 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { DemoTag } from "@/components/ui/Badge";
-import { TOURNAMENTS } from "@/data/competition";
+import { Badge } from "@/components/ui/Badge";
 import { TournamentBoard } from "@/features/tournaments/TournamentBoard";
-
-export const metadata: Metadata = { title: "Tournaments" };
-
-export default function TournamentsPage() {
-  return (
-    <div className="mx-auto w-full max-w-7xl space-y-12 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
-      <PageHeader
-        eyebrow="Brackets"
-        title="Tournaments"
-        description="Mock 8-player single-elimination events. Registration only changes this page's local demo state; schedules and results are fictional."
-        aside={<DemoTag>Mock tournaments</DemoTag>}
-      />
-      <TournamentBoard tournaments={TOURNAMENTS} />
-    </div>
-  );
-}
+export const metadata:Metadata={title:"Tournaments"};
+export default function TournamentsPage(){return <div className="mx-auto w-full max-w-7xl space-y-12 px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+ <PageHeader eyebrow="Brackets" title="Tournaments" description="Scheduled eight-player events with saved registration, check-in, real Python matches and server-owned brackets." aside={<Badge>Unranked tournaments</Badge>} />
+ <TournamentBoard />
+</div>;}
