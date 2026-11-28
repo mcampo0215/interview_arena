@@ -7,7 +7,7 @@ function TickerList({ events, hidden }: { events: readonly TickerEvent[]; hidden
       {events.map((event) => (
         <li key={event.id} className="flex items-center gap-3 whitespace-nowrap px-6 text-sm">
           <Zap aria-hidden="true" className="size-4 fill-lime text-lime" />
-          <span className="font-mono font-bold text-lime">@{event.handle}</span>
+          <span className="font-mono font-bold text-lime">{event.handle ? "@" + event.handle : event.label}</span>
           <span className="text-paper/80">{event.action}</span>
           <span className="font-semibold text-paper">{event.detail}</span>
         </li>

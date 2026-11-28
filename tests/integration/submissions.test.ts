@@ -125,6 +125,9 @@ describe("durable queue", () => {
     const job = await claimJob("test-runtime", "test-policy");
     await finalizeJob(id, job!.token, "wrong_answer", [{ ordinal: 0, outcome: "wrong_answer", actual: "private", diagnostic: null, stdout: "private", stderr: null }]);
     await prisma.submissionSource.update({ where: { submissionId: id }, data: { expiresAt: new Date(0) } });
+    const expiredView = await (await get(client, id)).json() as SubmissionDTO;
+    expect(expiredView.samples[0]).toMatchObject({ actual: null, diagnostic: null, stdout: null, stderr: null });
+    expect(await prisma.submissionSource.count()).toBe(1); // API expiry works before worker cleanup.
     await purgeExpiredSources();
     expect(await prisma.submissionSource.count()).toBe(0);
     const sample = await prisma.submissionSampleResult.findFirstOrThrow();

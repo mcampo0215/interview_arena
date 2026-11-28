@@ -7,7 +7,8 @@ import { LiveDot } from "@/components/motion/LiveDot";
 import { OrbitRadar } from "@/components/motion/OrbitRadar";
 import { Ticker } from "@/components/motion/Ticker";
 import { ButtonLink } from "@/components/ui/Button";
-import { TICKER_EVENTS } from "@/data/home";
+import type { HomeDTO } from "@/lib/validation/insights";
+import type { TickerEvent } from "@/types";
 import { cn } from "@/lib/cn";
 
 const HEADLINE = [
@@ -18,7 +19,12 @@ const HEADLINE = [
 
 const PILLARS = ["Python workspace", "Head-to-head duels", "8-player brackets"] as const;
 
-export function HomeHero() {
+export function HomeHero({ overview, failed }: { overview: HomeDTO | null; failed: boolean }) {
+  const events: TickerEvent[] = overview?.tournaments.length ? overview.tournaments.map(t => ({
+    id: t.id, label: t.state === "registration" ? "Scheduled" : t.state === "live" ? "Live bracket" : "Paused bracket",
+    action: t.name, detail: new Date(t.startsAt).toLocaleString(),
+  })) : overview ? [{ id: "catalog", label: "Catalog", action: overview.problemCount + " active problems",
+    detail: overview.topicCount + " topics · no events scheduled" }] : [];
   const [paused, setPaused] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   // Stop the continuous loops while the hero is scrolled offscreen to save work.
@@ -34,7 +40,7 @@ export function HomeHero() {
           <div className="relative z-10 space-y-7">
             <p className="inline-flex items-center gap-2.5 rounded-full border border-ink/15 bg-paper px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-widest">
               <LiveDot />
-              Software engineering · prototype
+              Software engineering · local beta
             </p>
 
             <h1
@@ -61,8 +67,7 @@ export function HomeHero() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.4 }}
             >
-              Sharpen data structures and algorithms in timed 1v1 duels, brackets, and solo drills. This prototype
-              runs on simulated opponents and demo data; real code judging arrives with the backend.
+              Sharpen data structures and algorithms in timed 1v1 duels, brackets, and solo drills. Practice and competition use real local Python judging.
             </motion.p>
 
             <motion.div
@@ -101,7 +106,7 @@ export function HomeHero() {
               className="theme-light absolute -right-1 bottom-[10%] rounded-2xl bg-ink px-3 py-2 text-paper shadow-[4px_4px_0_0_var(--color-lime)] animate-float sm:-right-4 dark:ring-1 dark:ring-white/10"
               style={{ animationDelay: "-3.5s" }}
             >
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-lime">Round</p>
+              <p className="font-mono text-[10px] font-semibold uppercase tracking-widest text-lime">Example round</p>
               <p className="text-sm font-bold">15:00 timed duel</p>
             </div>
           </div>
@@ -112,7 +117,7 @@ export function HomeHero() {
         <div className="flex items-center justify-between gap-3 border-b border-paper/15 px-4 py-2.5 sm:border-b-0 sm:border-r sm:px-6">
           <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-lime">
             <LiveDot />
-            Simulated feed
+            Public schedule
           </span>
           <button
             type="button"
@@ -125,7 +130,7 @@ export function HomeHero() {
           </button>
         </div>
         <div className="min-w-0 flex-1 py-3">
-          <Ticker events={TICKER_EVENTS} label="Simulated competition activity (demo data)" />
+          {overview ? <Ticker events={events} label="Public tournament schedule and catalog" /> : <p role="status" className="px-6 text-sm text-paper/80">{failed ? "Public schedule unavailable." : "Loading public schedule…"}</p>}
         </div>
       </div>
     </div>

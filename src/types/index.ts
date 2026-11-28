@@ -13,7 +13,8 @@ export type Topic =
 
 export interface TickerEvent {
   id: string;
-  handle: string;
+  handle?: string;
+  label?: string;
   action: string;
   detail: string;
 }

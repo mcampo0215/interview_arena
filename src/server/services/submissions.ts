@@ -1,21 +1,31 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/server/db/client";
-import { authorizeDuelSubmission, duelEvent } from "./duels";
+import { authorizeDuelSubmission, duelEvent, dbNow } from "./duels";
 import { env } from "@/server/env";
 import { ApiError } from "@/server/api/handler";
 import type { SubmissionInput, SubmissionDTO, Verdict } from "@/lib/validation/submission";
 
 export async function getSubmission(userId: string, id: string): Promise<SubmissionDTO> {
-  const row = await prisma.submission.findFirst({
-    where: { id, userId },
-    select: { id: true, mode: true, status: true, verdict: true, receivedAt: true, startedAt: true, finishedAt: true,
-      samples: { orderBy: { ordinal: "asc" }, select: { ordinal: true, outcome: true, actual: true, diagnostic: true, stdout: true, stderr: true } } },
-  });
-  if (!row) throw new ApiError(404, "not_found", "Submission not found.");
-  return { ...row, mode: row.mode as "run" | "submit", status: row.status as SubmissionDTO["status"],
-    verdict: row.verdict as Verdict | null, receivedAt: row.receivedAt.toISOString(),
-    startedAt: row.startedAt?.toISOString() ?? null, finishedAt: row.finishedAt?.toISOString() ?? null };
+  return prisma.$transaction(async tx => {
+    const now = await dbNow(tx);
+    const row = await tx.submission.findFirst({
+      where: { id, userId },
+      select: { id: true, mode: true, status: true, verdict: true, receivedAt: true, startedAt: true, finishedAt: true,
+        source: { select: { expiresAt: true } } },
+    });
+    if (!row) throw new ApiError(404, "not_found", "Submission not found.");
+    const disclose = !!row.source && row.source.expiresAt > now;
+    // Do not select expired diagnostic text, even while the cleanup worker is offline.
+    const samples = disclose
+      ? await tx.submissionSampleResult.findMany({ where: { submissionId: id }, orderBy: { ordinal: "asc" },
+          select: { ordinal: true, outcome: true, actual: true, diagnostic: true, stdout: true, stderr: true } })
+      : (await tx.submissionSampleResult.findMany({ where: { submissionId: id }, orderBy: { ordinal: "asc" },
+          select: { ordinal: true, outcome: true } })).map(sample => ({ ...sample, actual: null, diagnostic: null, stdout: null, stderr: null }));
+    return { id: row.id, mode: row.mode as "run" | "submit", status: row.status as SubmissionDTO["status"],
+      verdict: row.verdict as Verdict | null, receivedAt: row.receivedAt.toISOString(),
+      startedAt: row.startedAt?.toISOString() ?? null, finishedAt: row.finishedAt?.toISOString() ?? null, samples };
+  }, { isolationLevel: "RepeatableRead" });
 }
 
 export async function createSubmission(userId: string, input: SubmissionInput): Promise<{ id: string; status: string; replayed: boolean }> {

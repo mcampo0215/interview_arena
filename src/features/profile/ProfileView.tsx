@@ -1,4 +1,5 @@
 "use client";
+import { ProfileSkills } from "./ProfileSkills";
 
 import Link from "next/link";
 import { ArrowUpRight, Award, Lock } from "lucide-react";
@@ -352,7 +353,7 @@ export function ProfileView({
               Full skill profile in Coach
               <ArrowUpRight aria-hidden="true" className="size-4" />
             </Link>
-          </section> : <p className="text-sm text-muted">Topic coaching will use real attempt data in Phase 7.</p>}
+          </section> : <ProfileSkills />}
         </div>
       </div>
     </div>

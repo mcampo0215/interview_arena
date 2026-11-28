@@ -1,13 +1,14 @@
 # InterviewArena — competition-first interview practice
 
-A competition-first software engineering interview practice platform. The frontend prototype is complete, and the backend is being built in phases.
+A competition-first software engineering interview practice platform. Local services power practice, competition and evidence-based coaching. Public deployment remains subject to the review gates below.
 
 - **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
 - **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
 - **Private friend duels:** real authenticated rooms, synchronized server time, isolated Python judging, reconnects, forfeits, and saved unranked results. Requires the separate local duel service.
 - **Ranked competition:** real difficulty/rating matchmaking, atomic Elo settlement, public paginated rankings, and private match/rating history plus earned achievements.
 - **Tournaments:** real eight-player scheduled events, registration/waitlist/check-in, ready rounds, judged matches, persisted bracket and champion. Tournament matches are unranked.
-- **Still simulated:** bot opponents, coaching, home previews, and signed-out demo profile data.
+- **Evidence-based coach:** private topic results, recent judged verdicts and deterministic practice suggestions; real public catalog/tournament home previews.
+- **Still simulated:** labelled bot opponents, decorative orbit players and signed-out demo profile data.
 
 The product and backend specifications are kept as local, untracked documents.
 
@@ -151,6 +152,54 @@ Keep the returned event UUID. The same command supports `reschedule --id UUID --
 
 `node scripts/tournament-browser-qa.mjs` uses nine actual Edge contexts, independently authenticated accounts, real scheduled check-in/start, waitlist promotion, seven accepted Python submissions through gVisor, saved champion, privacy/no-Elo checks and five widths in both themes. Signup uses explicitly controlled IP fixtures. The script deletes only its uniquely named QA event/accounts; proof and screenshots remain ignored under `.judge/`.
 
+
+## Evidence-based coach and local operations (Phase 7)
+
+Signed-in `/coach` and profile topic panels use only the caller's stored judged submissions. There is no LLM, code upload to an AI provider, inferred Big-O, or mastery score.
+
+- Metrics cover all-time final Submit verdicts for currently active catalog problems, including practice/private/ranked/tournament submissions. Run, queued/running work and infrastructure errors are excluded. Repeated Submits count individually. Solved problems count distinct problems with at least one accepted Submit.
+- Acceptance percentage is rounded `100 * accepted Submits / judged Submits`; unattempted topics show no rate. Recency uses final judgement time. All metrics and the five latest public verdicts come from one repeatable-read snapshot.
+- Focus areas have acceptance below 60% or an attempted problem still unsolved. Consistent results require at least five Submits and 70% acceptance. These filters describe recorded results and cannot establish skill from small samples.
+- Drills prioritize attempted unsolved problems, then topics with lower solved coverage, with stable catalog-order ties and one drill per topic. After every problem is solved, recommendations review least-recently practiced problems. Each recommendation explains its rule.
+- `GET /api/v1/me/skills` requires a session, rejects all query parameters, is no-store and is capped at sixty requests/minute/account. It returns counts, public problem links, verdicts and timestamps; never source, sample output, hidden details, opponent activity or credentials. Signed-out/loading/error/empty states do not substitute fictional metrics.
+- `GET /api/v1/home` returns public catalog counts, a featured active problem and up to four actual upcoming/live/paused tournament schedules. It selects no account, progress or private-match records. Responses cache publicly for fifteen seconds, with thirty-second stale revalidation. Home ticker and cards use those records. The orbit illustration remains explicitly labelled demo players.
+
+For a read-only local operator snapshot:
+
+```powershell
+node scripts/ops-status.mjs
+```
+
+This command uses existing local application DB access. It reports database reachability, judge activation/heartbeat age, realtime heartbeat age, queue depth/oldest wait, expired leases, terminal infrastructure errors over 24 hours, overdue source cleanup, waiting tickets, active duels and paused events. It prints aggregates, never account/submission IDs or credentials. There is no public metrics endpoint. Heartbeat health is a coarse observation, not proof of sandbox verification or an availability guarantee.
+
+Investigate stale heartbeats before accepting matches; restore the existing service rather than run unrestricted Python. Expired leases recover only after the worker confirms broker cleanup. Sustained queue wait, repeated infrastructure errors or paused tournaments require operator review. Overdue sources require the verified worker to catch up; do not erase metadata or rewrite match/rating records to clear alerts.
+
+### Retention and privacy review
+
+- Source expires after `SOURCE_RETENTION_DAYS` (default ninety). Changing that setting affects new submissions; existing expiry timestamps are retained. The running worker deletes expired source and scrubs sample diagnostics at startup and each minute; downtime delays physical deletion.
+- The owner-only result API independently suppresses sample actual/stdout/stderr/diagnostic text after the stored expiry, or when its source has been removed, even while cleanup is offline. It uses the DB clock and does not select expired text. Coarse verdict/ordinal and progress remain.
+- Topic metrics retain counts and public verdicts from submission metadata after source cleanup. Auth records, profiles, submission metadata, duels/events, ratings, achievements and tournament audit/history currently have no automatic age-based deletion. Memory-only drafts are not synced; theme preference stays on the device. No code is sent to an LLM.
+- Before public launch, publish retention periods for each metadata category and backup copies, choose an account deletion/export policy, and add verified owner-facing workflows. Current owner APIs allow viewing paginated history but are not a complete data export. No self-service account deletion/export UI is claimed.
+- Proposed operator-assisted export: verify the requester through a fresh authenticated recovery process, collect only their account/settings, submissions, progress, owned history and ledger through owner-scoped queries, redact other players' private data, encrypt the delivery, and expire the artifact. Never include password hashes, auth/session tokens, hidden suites or other users' source.
+- Proposed deletion: verify identity and active-match obligations, revoke sessions, remove source/diagnostics and user-owned records transactionally, and anonymize retained competition/audit identifiers consistently with the published policy. Review creator/winner/event actor references and immutable competition constraints before implementation; a bare user-row deletion is not a complete erasure workflow. Record backup expiry/tombstones without retaining the erased personal data. This policy and implementation remain launch gates, not executed maintenance actions.
+
+### Regression and deployment checklist
+
+Run `npm.cmd run lint`, `npx.cmd tsc --noEmit`, `npm.cmd test`, `npm.cmd run judge:check`, and `npm.cmd run build`. Do not run TypeScript concurrently with a command's Prisma regeneration. Set `JUDGE_REAL_TESTS=1` for actual sandbox/worker integration.
+
+With the three local services running, `node scripts/platform-browser-qa.mjs` verifies actual wrong/accepted Python, coach reconciliation, independent sessions, private data boundaries, honest signed-out state, all eight screens at five widths in both themes, Activity drafts, keyboard menu focus and reduced motion. It labels controlled signup/IP fixtures and deletes only its nonce-scoped event/accounts. Existing judge/private/ranked/tournament browser scripts remain available for deeper flows; proofs stay ignored under `.judge/`.
+
+The following are **required before any public deployment**; this phase does not approve or perform them:
+
+- Approve host/provider, monthly budget, domains and isolation topology; keep the judge private and separate from the public application. Configure TLS, secure cookies, trusted proxy IP headers, socket origins and secret rotation.
+- Re-run judge adversarial verification and all 561 cases on the deployment kernel/runtime, review image/policy provenance and least-privilege DB grants, and test kill/reap plus outage recovery. No unrestricted fallback.
+- Review dependency advisories and approve compatible remediation; do not force major upgrades. Review authentication, email verification/recovery, rate limits, bot/signup abuse, collusion, tournament operator authorization and public privacy boundaries.
+- Set measurable load/queue/concurrency budgets; test simultaneous finals, reconnects, cancellations, capacity, transaction rollback and judge outages under deployment load. Set redacted error/latency/heartbeat/queue/retention alerts with an accountable operator and incident procedure.
+- Create encrypted, access-controlled DB backups and perform a documented restore rehearsal in isolation. Set backup retention, restore objectives, migration/rollback and disaster-recovery procedures. None have been provisioned or rehearsed here.
+- Approve and implement privacy notice, retention, deletion/export and audit access policies. Validate no hidden suites, source, tokens or private diagnostics appear in builds, logs, caches or public APIs.
+- Complete human keyboard/screen-reader and physical-phone/two-device testing; review streamed unknown-slug HTTP 200 behavior, font preload warnings and any remaining dependency issues.
+- Obtain a final explicit security and deployment approval. Passing the local suite does not establish production readiness.
+
 ## Problems and judge suites
 
 - **Public content** (titles, statements, displayed samples, hints, starter code) is authored in [src/data/problems.ts](./src/data/problems.ts).
@@ -173,14 +222,14 @@ Backend: Socket.IO 4.8.4 (separate local duel service) · Better Auth 1.7 (email
 
 | Route | What works |
 | --- | --- |
-| `/` | Kinetic hero (orbit radar, floating cards, simulated ticker with pause control), previews linking to each area |
+| `/` | Kinetic hero with labelled illustrative orbit, real public tournament/catalog ticker, live catalog and schedule cards |
 | `/practice` | 18 original problems from the database; search, topic, and difficulty filters and sorting; empty state. Signed in: your progress and a status filter. Signed out: a sign-in prompt |
 | `/practice/[slug]` | Problem statement, your status, real hidden-test count, Monaco Python editor, undoable reset, in-memory drafts across navigation, real Run/Submit console (requires the local judge worker) |
 | `/duel` | Real ranked matchmaking and private unranked rooms, synchronized clocks, Python editor/judging, coarse live activity, reconnect/forfeit, persisted results and ranked Elo. Demo bot remains labelled |
 | `/tournaments` | Real schedule, persistent registration/waitlist/check-in, ready controls, judged unranked matches and saved eight-player bracket/champion |
 | `/rankings` | Real ranked standings, global rank, server search/tier/sort, stable cursor pagination, public-rating visibility and an honest empty state |
-| `/coach` | Illustrative skill profile with filter, drill recommendations, sample post-match feedback |
-| `/profile` | Signed in: saved settings, real ranked rating chart, paginated real match history/results, and earned achievements. Signed out: clearly labelled demo profile. Topic coaching remains Phase 7 |
+| `/coach` | Private judged topic counts, acceptance and recency, result filters, transparent drills and five recent final verdicts |
+| `/profile` | Signed in: saved settings, real ranked rating chart, paginated real match history/results, and earned achievements. Signed out: clearly labelled demo profile. Topic counts come from actual judged Submits |
 | `/sign-up`, `/sign-in` | Account creation (display name, permanent handle, email, password) and sign-in; `?next=` returns to a same-site page |
 
 The header shows an account menu (profile, sign out) or a Sign in link; the mobile menu has the same actions. A light/dark theme switch lives in the header, mobile menu, and footer (choice saved in `localStorage` under `theme`).
@@ -211,6 +260,8 @@ All `/api/v1` responses are JSON with an `x-request-id` header. Private response
 | `GET /api/v1/me/matches` | Owner-only real private/ranked history, `limit,cursor`; no source, hidden results or opponent rating history |
 | `GET /api/v1/me/rating-history` | Owner-only immutable ranked ledger projection, `limit,cursor` |
 | `GET /api/v1/me/achievements` | Owner-only server-verified achievements and grant timestamps |
+| `GET /api/v1/me/skills` | Owner-only all-time active-catalog judged metrics/drills; no query parameters; 60 refreshes/minute/account |
+| `GET /api/v1/home` | Public catalog and actual tournament schedule only; fifteen-second public cache; no query parameters |
 | `GET /api/v1/tournaments` | Public schedule; strict `filter,limit,cursor`; no-store viewer registration and counts |
 | `GET /api/v1/tournaments/:id/bracket` | Public seeded handles and coherent seven-slot snapshot; caller-only readiness and private duel links |
 | `POST/DELETE /api/v1/tournaments/:id/registration` | Session, exact Origin, strict empty JSON; persistent registration/waitlist or pre-start withdrawal |
@@ -243,7 +294,7 @@ tests/            unit and integration tests (Vitest)
 
 - **Code execution and judging are real when the local verified judge is active.** An inactive or unhealthy judge returns an explicit service error. There is no simulated fallback. The hidden-test counts are the real seeded suite sizes.
 - **Private friend duels are real and unranked.** The separate demo bot follows a deterministic script and remains labelled simulated; its editor does not execute code.
-- **Coach, home previews and signed-out profile:** labelled fictional demo data. Tournaments now use real scheduled events and persisted results. Ranked/private results, signed-in history, rating charts and earned achievements now come from real records.
+- **Home orbit players, demo bots and signed-out profile:** labelled fictional examples. Coach/home/tournaments use real records; signed-in history, rating charts and earned achievements are backed by stored evidence. LLM coaching is not connected.
 - **Email:** verification and password reset are not available until an email provider is chosen.
 
 ## Backend integration points
@@ -259,9 +310,11 @@ tests/            unit and integration tests (Vitest)
 | `DuelLobby` demo room code | Invite and private-room API |
 | `data/competition.ts` | Done: real tournaments, brackets and rankings APIs; demo fixtures remain separate |
 | `data/profile.ts` | Match history and achievements (account and profile persistence are done) |
-| `SKILLS` and `SAMPLE_FEEDBACK` | Analytics and AI coach service grounded in judged results. Complexity feedback needs a specified judging method, not an LLM guess |
+| `SKILLS` and `SAMPLE_FEEDBACK` | Done: owner-scoped deterministic judged metrics/drills; no speculative complexity or LLM scoring |
 
 ## QA status
+
+- Phase 7 passes 189 tests in eleven files, including two actual gVisor/worker tests. Owner-only topic metrics reconcile to stored final Submits; expired sample text is suppressed before cleanup. The platform browser regression verifies two independently authenticated users plus a signed-out context, actual Python results, all eight screens at five widths/two themes, Activity drafts, menu Escape/focus and reduced motion.
 
 - Phase 6 adds 18 tournament integration tests and a personalized socket test: the full suite passes 179 tests in 10 files, including two actual gVisor/worker tests. Lint, TypeScript, eighteen deterministic judge suites and production hidden-test leak scanning pass. Time/no-show/infrastructure integration cases use explicitly controlled fixtures; browser match verdicts execute actual Python.
 
