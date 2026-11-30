@@ -1,3 +1,4 @@
+import { INITIAL_RATING } from "@/lib/rank";
 import "server-only";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -61,7 +62,7 @@ export const auth = betterAuth({
           return { data: { ...user, handle: handle.data, name: name.data } };
         },
         after: async (user) => {
-          await prisma.profile.upsert({ where: { userId: user.id }, create: { userId: user.id }, update: {} });
+          await prisma.profile.upsert({ where: { userId: user.id }, create: { userId: user.id, rating: INITIAL_RATING }, update: {} });
         },
       },
       update: {

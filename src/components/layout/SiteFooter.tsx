@@ -9,8 +9,7 @@ export function SiteFooter() {
         <div className="max-w-md space-y-2">
           <p className="font-display text-xl uppercase">InterviewArena</p>
           <p className="text-sm text-muted">
-            Software engineering interview practice, in early development. Accounts, profiles, and the problem catalog are
-            real. Practice, ranked duels, private friend rooms, tournaments, rankings, signed-in match history, and topic insights use real local services. Home shows the public catalog and tournament schedule. Demo bots, orbit players, and signed-out demo profiles remain labelled examples.
+            Coding practice, head-to-head matches, and tournaments for software engineering interviews.
           </p>
         </div>
         <div className="flex flex-col gap-4 md:items-end">

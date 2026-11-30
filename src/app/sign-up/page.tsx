@@ -11,7 +11,7 @@ export default function SignUpPage() {
       <PageHeader
         eyebrow="Account"
         title="Join the arena"
-        description="Claim a permanent handle and save your player card. Every account starts at 1200 rating. Email verification and password reset arrive once email delivery is set up."
+        description="Choose your handle and start practicing. New players begin at 0 rating in Bronze 1."
       />
       <Suspense fallback={<div className="h-[34rem] animate-pulse rounded-3xl bg-ink/5" />}>
         <AuthForm mode="sign-up" />

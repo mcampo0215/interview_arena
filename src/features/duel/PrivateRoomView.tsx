@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { matchReasonLabel } from "@/lib/match-labels";
 import { useEffect, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { Copy, Wifi, WifiOff } from "lucide-react";
@@ -34,13 +35,13 @@ export function PrivateRoomView({ data, live, busy, onForfeit, onCopy, onLobby, 
   if (data.state === "completed" || data.state === "cancelled") return <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="mx-auto max-w-3xl space-y-6 px-4 py-16 text-center">
     <p className="font-mono text-xs uppercase tracking-widest">{data.kind==="ranked"?"Ranked":data.kind==="tournament"?"Tournament · Unranked":"Private · Unranked"} · Saved result</p>
     <h1 className="font-display text-5xl uppercase">{data.state === "cancelled" ? "Duel cancelled" : !data.winnerId ? "Draw" : data.winnerId === you?.userId ? "You win" : "Opponent wins"}</h1>
-    <p className="text-muted">{data.reason?.replaceAll("_", " ")}. {data.kind==="ranked"&&data.state==="completed" ? `Rating ${data.ratingAfter} (${data.ratingDelta>0?"+":""}${data.ratingDelta})` : "Ratings unchanged."}</p>
+    <p className="text-muted">{matchReasonLabel(data.reason)}. {data.kind==="ranked"&&data.state==="completed" ? `Rating ${data.ratingAfter} (${data.ratingDelta>0?"+":""}${data.ratingDelta})` : "Ratings unchanged."}</p>
     <p>{you?.displayName} vs {other?.displayName ?? "Waiting for a friend"}</p>
     {data.problem ? <p>{data.problem.title}</p> : null}
-    <p className="text-sm text-muted">This result is stored. Keep this page URL to return to it.</p>
+    <p className="text-sm text-muted">Find this result in your match history or bookmark this page.</p>
     <div className="flex flex-wrap justify-center gap-3">{data.tournamentId ? <Link href={"/tournaments?event="+encodeURIComponent(data.tournamentId)} className="rounded-full bg-lime px-5 py-2 font-bold text-on-lime">Back to tournament</Link> : <Button disabled={busy} onClick={onRematch}>{data.kind==="ranked"?"Play again":"Create rematch room"}</Button>}<Button variant="secondary" onClick={onLobby}>Back to lobby</Button></div>
   </motion.section>;
-  const invite = data.inviteCode ? "http://localhost:3000/duel?invite=" + data.inviteCode : "";
+  const invite = data.inviteCode ?? "";
   return <div className="flex flex-col">
     <div className="theme-light border-b border-editor-line bg-editor px-4 py-4 text-paper">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
@@ -59,18 +60,18 @@ export function PrivateRoomView({ data, live, busy, onForfeit, onCopy, onLobby, 
     </div> : null}
     {data.state === "waiting" ? <section className="mx-auto w-full max-w-2xl space-y-5 px-4 py-16">
       <h1 className="font-display text-4xl uppercase">Invite your friend</h1>
-      <p>Open this invite in a second signed-in browser session on this computer. Local access only.</p>
-      <label className="block text-sm font-bold">Invite link<input readOnly value={invite} className="mt-2 w-full rounded-xl border-2 border-ink/20 bg-surface p-3 font-mono text-xs" /></label>
-      <Button onClick={() => onCopy(invite)}><Copy className="size-4" />Copy invite</Button>
-      <p className="text-sm text-muted">The problem stays hidden until the synchronized start. First accepted Submit by server receipt time wins; exact ties draw. Run never settles a duel.</p>
+      <p>Ask your friend to paste this code under Play a friend. Use another browser profile on this computer.</p>
+      <label className="block text-sm font-bold">Invite code<input readOnly value={invite} onFocus={(event) => event.currentTarget.select()} className="mt-2 w-full rounded-xl border-2 border-ink/20 bg-surface p-3 font-mono text-xs" /></label>
+      <Button onClick={() => onCopy(invite)}><Copy className="size-4" />Copy invite code</Button>
+      <p className="text-sm text-muted">You both see the problem when the countdown ends. The first correct submission wins; submissions received at the same time draw. Sample runs do not count as submissions.</p>
     </section> : data.state === "countdown" ? <motion.section initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6 px-4 py-20 text-center">
       <p className="font-mono text-sm uppercase tracking-widest">Match found · {data.difficulty}</p><h1 className="font-display text-5xl uppercase">{you?.displayName} vs {other?.displayName}</h1>
-      <p>Both players receive the problem at the server start time.</p><Clock room={data} />
+      <p>The problem opens for both players when the countdown ends.</p><Clock room={data} />
     </motion.section> : data.problem ? <>
       {data.state === "judging_pending" ? <p role="status" className="bg-lime p-3 text-center text-sm font-bold text-on-lime">Time is up. Waiting for on-time submissions to finish judging.</p> : null}
       <Workspace key={data.id} duelId={data.id} enabled={data.state === "active"} slug={data.problem.slug} title={data.problem.title} starterCode={data.problem.starterCode}
         sampleTests={data.problem.sampleTests} hiddenTestCount={data.problem.hiddenTestCount} description={<ProblemDescription problem={data.problem} context="duel" />} />
-    </> : <p role="status" className="p-8">Fetching the current match state…</p>}
+    </> : <p role="status" className="p-8">Loading your match…</p>}
     <section aria-label="Duel activity" className="border-t border-line bg-surface p-4"><h2 className="mb-2 font-mono text-xs font-bold uppercase">Live activity</h2>
       <ol className="flex flex-wrap gap-x-6 gap-y-2 text-xs text-muted">{data.events.slice(-8).map((e) => <li key={e.sequence}>{e.actorId ? data.participants.find((p) => p.userId === e.actorId)?.handle + ": " : ""}{e.kind.replaceAll("_", " ")}</li>)}</ol>
     </section>

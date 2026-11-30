@@ -80,7 +80,7 @@ try {
   assert.equal(exported.status,0); const sources=JSON.parse(exported.stdout);
   async function skills(session){return evaluate(session,"fetch('/api/v1/me/skills').then(r=>r.json())");}
   await navigate(ada,"/coach");
-  await until(ada,"document.body.textContent.includes('No judged Submits yet.')","Empty coach state missing");
+  await until(ada,"document.body.textContent.includes('No submissions yet.')","Empty coach state missing");
   assert.equal((await skills(ada)).totals.attempts,0);
   assert.equal((await skills(bob)).totals.attempts,0);
   report.checks.push("Separate authenticated users start with honest empty coach evidence");
@@ -94,18 +94,18 @@ try {
   }
   await workspace(ada,"ticket-pair-budget",sources["ticket-pair-budget"]);
   await send(ada,"Run");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Sample Run failed",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Sample Run failed",300);
   assert.equal((await skills(ada)).totals.attempts,0);
   await workspace(ada,"ticket-pair-budget","def ticket_pair(prices,budget): return [-1,-1]");
   await send(ada,"Submit");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission judged against the problem suite.')","Wrong Submit failed",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission complete.')","Wrong Submit failed",300);
   assert.equal((await skills(ada)).totals.attempts,1);
   await workspace(ada,"ticket-pair-budget",sources["ticket-pair-budget"]);
   await send(ada,"Submit");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.toLowerCase().includes('accepted') && document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission judged against the problem suite.')","Accepted Submit failed",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.toLowerCase().includes('accepted') && document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission complete.')","Accepted Submit failed",300);
   await workspace(bob,"balance-point-index",sources["balance-point-index"]);
   await send(bob,"Submit");
-  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.toLowerCase().includes('accepted') && document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission judged against the problem suite.')","Peer Submit failed",300);
+  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.toLowerCase().includes('accepted') && document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission complete.')","Peer Submit failed",300);
   const a=await skills(ada),b=await skills(bob);
   assert.deepEqual(a.totals,{attempts:2,accepted:1,solvedProblems:1,totalProblems:18});
   assert.deepEqual(b.totals,{attempts:1,accepted:1,solvedProblems:1,totalProblems:18});
@@ -115,7 +115,7 @@ try {
   report.checks.push("Actual gVisor Run is excluded; wrong/accepted Submits reconcile to 50% and remain account-private");
   const draft=sources["ticket-pair-budget"]+"\n# Phase 7 Activity draft";
   await evaluate(ada,"globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('ticket-pair-budget')).setValue("+JSON.stringify(draft)+"); Array.from(document.querySelectorAll('a')).find(a=>a.getAttribute('href')==='/coach').click(); true");
-  await until(ada,"location.pathname==='/coach' && document.body.textContent.includes('1 accepted / 2 judged Submits')","Coach UI did not reconcile actual evidence");
+  await until(ada,"location.pathname==='/coach' && document.body.textContent.includes('1 accepted / 2 submissions')","Coach UI did not reconcile actual evidence");
   await evaluate(ada,"history.back(); true");
   await until(ada,"location.pathname==='/practice/ticket-pair-budget' && Boolean(globalThis.monaco?.editor.getModels().length)","Activity return failed");
   assert.equal(await evaluate(ada,"globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('ticket-pair-budget')).getValue()"),draft);
@@ -133,9 +133,10 @@ try {
     // Controlled IP fixtures avoid consuming one real browser IP's auth budget during the regression sweep.
     await call("Network.setExtraHTTPHeaders",{headers:{"x-forwarded-for":"203.0.113."+(150+routeIndex)}},ada);
     await navigate(ada,route);
-    if(route==="/coach")await until(ada,"document.body.textContent.includes('1 accepted / 2 judged Submits')","Coach reload lost evidence");
+    if(route==="/coach")await until(ada,"document.body.textContent.includes('1 accepted / 2 submissions')","Coach reload lost evidence");
     if(route==="/profile")await until(ada,"document.body.textContent.includes('Practiced topics')","Profile topic integration missing");
     await pause(200);
+    assert.equal(await evaluate(ada,"/no LLM|deterministic suggestions|backend judging|server-owned|Frontend prototype/.test(document.querySelector('main').innerText)"),false,"Development copy remained on "+route);
     for(const width of report.widths){
       await call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false},ada);
       for(const theme of report.themes){
@@ -143,6 +144,7 @@ try {
         const layout=await evaluate(ada,"({overflow:document.documentElement.scrollWidth>innerWidth+1,h1:[...document.querySelectorAll('h1')].filter(e=>e.getClientRects().length).length})");
         assert.equal(layout.overflow,false,"Horizontal overflow: "+route+" "+width+" "+theme);
         assert.equal(layout.h1,1,"Page heading: "+route);
+        if(route==="/"&&width===390&&theme==="dark"){const shot=await call("Page.captureScreenshot",{format:"png",captureBeyondViewport:true},ada);writeFileSync(".judge/home-copy-390-dark.png",Buffer.from(shot.data,"base64"));}
         if(route==="/coach"&&width===390&&theme==="dark"){
           const shot=await call("Page.captureScreenshot",{format:"png",captureBeyondViewport:true},ada);
           writeFileSync(".judge/coach-390-dark.png",Buffer.from(shot.data,"base64"));
@@ -170,8 +172,30 @@ try {
   const anonymous=(await call("Target.attachToTarget",{targetId:anonymousTarget.targetId,flatten:true})).sessionId;
   await call("Runtime.enable",{},anonymous);await call("Page.enable",{},anonymous);
   await navigate(anonymous,"/coach");
-  await until(anonymous,"document.body.textContent.includes('Your evidence starts here')","Signed-out coach prompt missing");
+  await until(anonymous,"document.body.textContent.includes('Find your next problem')","Signed-out coach prompt missing");
   assert.equal(await evaluate(anonymous,"fetch('/api/v1/me/skills').then(r=>r.status)"),401);
+
+  await navigate(anonymous,"/profile");
+  await until(anonymous,"document.body.textContent.includes('This is a demo profile.')","Demo profile notice missing");
+  await navigate(anonymous,"/duel");
+  await until(anonymous,"Array.from(document.querySelectorAll('button')).some(b=>b.textContent.trim()==='Try a demo match')","Demo entry missing");
+  await evaluate(anonymous,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Try a demo match').click(); true");
+  await until(anonymous,"document.body.textContent.includes('Code is not tested and ratings do not change.')","Demo limits missing");
+  report.checks.push("Demo profile and scripted match keep clear, concise labels");
+
+  await navigate(anonymous,"/missing-page-"+nonce);
+  await until(anonymous,"document.querySelector('h1')?.textContent.replace(/\\s+/g,' ').trim()==='Page not found.'","Friendly 404 heading missing");
+  assert.ok(await evaluate(anonymous,"Array.from(document.querySelectorAll('a')).some(a=>a.textContent.trim()==='Back home'&&a.getAttribute('href')==='/')"));
+  report.checks.push("404 screen uses a clear heading and Back home action");
+  // Controlled network failure fixture checks recovery copy; no service is actually stopped.
+  await call("Network.enable",{},anonymous);
+  await call("Network.setBlockedURLs",{urls:["*api/v1/home*"]},anonymous);
+  await navigate(anonymous,"/");
+  await until(anonymous,"document.body.textContent.includes('Could not load the problems and tournaments. Please try again.')","Home failure message missing");
+  await call("Network.setBlockedURLs",{urls:[]},anonymous);
+  await evaluate(anonymous,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Retry').click(); true");
+  await until(anonymous,"document.body.textContent.includes('Ticket Pair Budget')","Home retry did not restore catalog");
+  report.checks.push("Controlled request-blocking fixture shows a clear error and Retry restores the home overview");
   assert.equal(exceptions,0,"Browser runtime exceptions occurred");
   report.checks.push("Signed-out coach prompts for authentication, with no substituted demo scores; zero runtime exceptions");
   writeFileSync(".judge/platform-browser-qa.json",JSON.stringify({...report,verifiedAt:new Date().toISOString()},null,2)+"\n");

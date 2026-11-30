@@ -60,7 +60,7 @@ export async function seedTournament(tx:TournamentTx,t:Tournament,now:Date){
  await tx.tournamentEntry.updateMany({where:{tournamentId:t.id,status:{in:["registered","waitlist"]},id:{notIn:[...selected]}},
   data:{status:"not_selected",place:null}});
  const used=new Set(roster.filter(e=>e.place!==null).map(e=>e.place));
- roster.sort((a,b)=>(b.user?.profile?.rating??1200)-(a.user?.profile?.rating??1200)||a.joinedAt.getTime()-b.joinedAt.getTime()||a.id.localeCompare(b.id));
+ roster.sort((a,b)=>(b.user?.profile?.rating??0)-(a.user?.profile?.rating??0)||a.joinedAt.getTime()-b.joinedAt.getTime()||a.id.localeCompare(b.id));
  for(let i=0;i<roster.length;i++){
   const e=roster[i],place=e.place??Array.from({length:8},(_,j)=>j+1).find(n=>!used.has(n))!;used.add(place);
   await tx.tournamentEntry.update({where:{id:e.id},data:{status:"seeded",seed:i+1,place}});

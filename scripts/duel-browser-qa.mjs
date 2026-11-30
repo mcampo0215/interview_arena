@@ -60,6 +60,7 @@ try {
   const sessions=[];
   for (const handle of handles) {
     const context=await call("Target.createBrowserContext");
+    await call("Browser.grantPermissions",{origin:"http://localhost:3000",permissions:["clipboardReadWrite","clipboardSanitizedWrite"],browserContextId:context.browserContextId});
     const target=await call("Target.createTarget",{url:"about:blank",browserContextId:context.browserContextId});
     const attached=await call("Target.attachToTarget",{targetId:target.targetId,flatten:true});
     const session=attached.sessionId; sessions.push(session);
@@ -83,8 +84,20 @@ try {
   const id = await evaluate(ada,"new URLSearchParams(location.search).get('match')");
   const waiting = await evaluate(ada,"fetch('/api/v1/duels/"+id+"').then(r=>r.json())");
   assert.equal(waiting.problem,null); assert.match(waiting.inviteCode,/^[a-f0-9]{32}$/);
-  await navigate(bob,"/duel?invite="+waiting.inviteCode);
-  await until(bob,"document.querySelector('input[pattern]')?.value.length===32","Invite code not restored");
+  assert.equal(await evaluate(ada,"document.querySelector('input[readonly]').value"),waiting.inviteCode);
+  await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Copy invite code').click(); true");
+  await until(ada,"document.body.textContent.includes('Invite code copied.')","Copy confirmation missing");
+  assert.equal(await evaluate(ada,"navigator.clipboard.readText()"),waiting.inviteCode);
+  await navigate(bob,"/duel");
+  await until(bob,"Boolean(document.querySelector('input[aria-describedby=private-invite-help]'))","Join input missing");
+  const longPaste="x".repeat(10000);
+  await evaluate(bob,"(()=>{const input=document.querySelector('input[aria-describedby=private-invite-help]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(longPaste)+");input.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
+  assert.equal(await evaluate(bob,"document.querySelector('input[aria-describedby=private-invite-help]').value.length"),10000);
+  assert.equal(await evaluate(bob,"document.querySelector('input[aria-describedby=private-invite-help]').hasAttribute('maxlength')"),false);
+  await evaluate(bob,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Join private room').click(); true");
+  await until(bob,"document.body.textContent.includes('Paste a valid invite code')","Invalid long paste should show a useful error");
+  await evaluate(bob,"(()=>{const input=document.querySelector('input[aria-describedby=private-invite-help]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(waiting.inviteCode)+");input.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
+  report.checks.push("Generated code copies through the real clipboard; long paste is not truncated and invalid text fails clearly");
   await evaluate(bob,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Join private room').click(); true");
   await until(ada,"Boolean(globalThis.monaco?.editor.getModels().some(m=>m.uri.path.includes('duel-"+id+"')))","Host editor did not start",200);
   await until(bob,"Boolean(globalThis.monaco?.editor.getModels().some(m=>m.uri.path.includes('duel-"+id+"')))","Guest editor did not start",200);
@@ -102,7 +115,7 @@ try {
   const wrong = "def "+entry+"(*args): return None";
   await evaluate(bob,"globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('duel-"+id+"')).setValue("+JSON.stringify(wrong)+"); true");
   await evaluate(bob,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Guest real Run failed",300);
+  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Guest real Run failed",300);
   assert.equal((await evaluate(ada,"fetch('/api/v1/duels/"+id+"').then(r=>r.json())")).state,"active");
   report.checks.push("Independent guest code is actually judged; Run never ends the duel");
   for (const width of report.widths) {
@@ -131,7 +144,7 @@ try {
   assert.ok(Date.parse(returned.serverTime)>Date.parse(one.serverTime));
   report.checks.push("Activity leave/return reconnects without pausing deadline or losing the Monaco draft");
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Host real Run failed",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Host real Run failed",300);
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Submit').click(); true");
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Send submission').click(); true");
   await until(ada,"document.querySelector('h1')?.textContent==='You win'","Accepted submission did not settle host result",600);
@@ -143,11 +156,27 @@ try {
   const peer = await evaluate(bob,"fetch('/api/v1/me/progress').then(r=>r.json())");
   assert.equal(peer.items.length,0);
   for (const session of sessions) {
-    const own = await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())"); assert.equal(own.rating,1200);
+    const own = await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())"); assert.equal(own.rating,0);
   }
-  report.checks.push("Actual gVisor accepted Submit persists winner and private progress; both ratings remain 1200");
+  report.checks.push("Actual gVisor accepted Submit persists winner and private progress; both ratings remain 0");
   await navigate(bob,"/duel?match="+id);
   await until(bob,"document.querySelector('h1')?.textContent==='Opponent wins'","Saved result did not survive reload");
+  await navigate(ada,"/duel");
+  await until(ada,"Array.from(document.querySelectorAll('button')).some(b=>b.textContent.includes('Create private room'))","Return to host lobby failed");
+  await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.includes('Create private room')).click(); true");
+  await until(ada,"document.querySelector('h1')?.textContent==='Invite your friend'","Second code creation failed");
+  const secondId=await evaluate(ada,"new URLSearchParams(location.search).get('match')");
+  const second=await evaluate(ada,"fetch('/api/v1/duels/"+secondId+"').then(r=>r.json())");
+  await navigate(bob,"/duel");
+  await until(bob,"Boolean(document.querySelector('input[aria-describedby=private-invite-help]'))","Legacy link input missing");
+  const legacy="http://localhost:3000/duel?padding="+"a".repeat(1000)+"&invite="+second.inviteCode;
+  await evaluate(bob,"(()=>{const input=document.querySelector('input[aria-describedby=private-invite-help]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(legacy)+");input.dispatchEvent(new Event('input',{bubbles:true}));return true})()");
+  assert.equal(await evaluate(bob,"document.querySelector('input[aria-describedby=private-invite-help]').value.length"),legacy.length);
+  await evaluate(bob,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Join private room').click(); true");
+  await until(bob,"new URLSearchParams(location.search).get('match')==="+JSON.stringify(secondId),"Legacy full link did not join the second room");
+  assert.equal(await evaluate(ada,"fetch('/api/v1/duels/"+secondId+"').then(r=>r.json()).then(r=>r.participants.length)"),2);
+  await evaluate(ada,"fetch('/api/v1/duels/"+secondId+"/forfeit',{method:'POST',headers:{'content-type':'application/json'},body:'{}'}).then(r=>r.status)");
+  report.checks.push("Old full invite links, including long query text, join a real room without truncation");
   assert.equal(exceptions,0,"Browser runtime exceptions occurred");
   report.checks.push("Saved result survives reload; no browser runtime exceptions");
   writeFileSync(".judge/duel-browser-qa.json",JSON.stringify({...report,verifiedAt:new Date().toISOString()},null,2)+"\n");

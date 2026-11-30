@@ -20,7 +20,7 @@ export function HomePreviews({ overview, failed }: { overview: HomeDTO | null; f
   return <section aria-labelledby="previews-title" className="mx-auto w-full max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
     <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <h2 id="previews-title" className="font-display text-4xl uppercase leading-none sm:text-5xl">On the board</h2>
-      <p className="max-w-sm text-sm text-muted">Real catalog and public tournament schedule. Your practice and match history stay private.</p>
+      <p className="max-w-sm text-sm text-muted">Pick your next problem or see which tournaments are coming up.</p>
     </div>
     <ul className="grid gap-5 md:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1fr]">
       <PreviewCard href={featured ? "/practice/" + featured.slug as Route : "/practice"} cta="Open workspace" label="Featured challenge" dark>
@@ -30,18 +30,18 @@ export function HomePreviews({ overview, failed }: { overview: HomeDTO | null; f
           <Badge tone="inverse"><Clock aria-hidden="true" className="size-3" />~{featured.estimatedMinutes} min</Badge>
         </div></> : null}
       </PreviewCard>
-      <PreviewCard href="/tournaments" cta="View tournaments" label="Public schedule">
+      <PreviewCard href="/tournaments" cta="View tournaments" label="Next tournament">
         <h3 className="break-words font-display text-2xl uppercase leading-tight">{tournament?.name ?? (overview ? "No events scheduled" : failed ? "Schedule unavailable" : "Loading schedule…")}</h3>
         {tournament ? <dl className="grid gap-2 text-sm">
           <div className="flex items-center gap-2"><dt className="sr-only">Format</dt><Trophy aria-hidden="true" className="size-4 shrink-0" /><dd>Single elimination · unranked</dd></div>
           <div className="flex items-center gap-2"><dt className="sr-only">Bracket size</dt><Users aria-hidden="true" className="size-4 shrink-0" /><dd>8-player bracket · {tournament.state}</dd></div>
           <div className="flex items-center gap-2"><dt className="sr-only">Schedule</dt><Clock aria-hidden="true" className="size-4 shrink-0" /><dd><time dateTime={tournament.startsAt}>{new Date(tournament.startsAt).toLocaleString()}</time></dd></div>
-        </dl> : overview ? <p className="text-sm text-muted">Check back for the next real eight-player event.</p> : null}
+        </dl> : overview ? <p className="text-sm text-muted">Check back for the next tournament.</p> : null}
       </PreviewCard>
-      <PreviewCard href="/coach" cta="View your insights" label="Practice insights">
-        <h3 className="font-display text-2xl uppercase leading-tight">Build your evidence</h3>
-        <p className="text-sm text-muted">Your judged Submits become topic results and suggested drills. Sign in to see your private history.</p>
-        {overview ? <div className="flex flex-wrap gap-2"><Badge>{overview.problemCount} active problems</Badge><Badge>{overview.topicCount} topics</Badge></div> : null}
+      <PreviewCard href="/coach" cta="Review your practice" label="Your practice">
+        <h3 className="font-display text-2xl uppercase leading-tight">Find your next problem</h3>
+        <p className="text-sm text-muted">Review your recent results and find a problem to try next.</p>
+        {overview ? <div className="flex flex-wrap gap-2"><Badge>{overview.problemCount} problems</Badge><Badge>{overview.topicCount} topics</Badge></div> : null}
       </PreviewCard>
     </ul>
   </section>;

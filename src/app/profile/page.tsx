@@ -15,7 +15,7 @@ export default function ProfilePage() {
       <PageHeader
         eyebrow="Player card"
         title="Profile"
-        description="Your account, ranked rating progression, real match history, and achievements earned from verified play. Signed-out visitors can explore a labelled demo profile."
+        description="Your rating, match history, and achievements in one place."
       />
       <ProfileScreen
         defaultName={PROFILE.displayName}

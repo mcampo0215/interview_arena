@@ -117,7 +117,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     <form noValidate onSubmit={onSubmit} className="space-y-5 rounded-3xl border-2 border-ink bg-surface p-6 shadow-[6px_6px_0_0_var(--color-ink)] sm:p-8">
       {isSignUp ? (
         <>
-          <Field id={ids.name} label="Display name" error={errors.name} hint="Shown on your player card. 1–24 characters.">
+          <Field id={ids.name} label="Display name" error={errors.name} hint="What other players see. Up to 24 characters.">
             <input
               id={ids.name}
               name="name"
@@ -128,7 +128,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
               className={inputClass}
             />
           </Field>
-          <Field id={ids.handle} label="Handle" error={errors.handle} hint="Permanent. 3–20 lowercase letters, numbers, or underscores.">
+          <Field id={ids.handle} label="Handle" error={errors.handle} hint="3–20 lowercase letters, numbers, or underscores. You cannot change this later.">
             <input
               id={ids.handle}
               name="handle"
@@ -186,7 +186,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         </Link>
       </p>
       {!isSignUp ? (
-        <p className="text-center text-xs text-muted">Password reset needs email delivery, which is not set up yet.</p>
+        <p className="text-center text-xs text-muted">Password reset is not available yet.</p>
       ) : null}
     </form>
   );

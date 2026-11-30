@@ -48,9 +48,9 @@ export function RankedSearch({ userId,difficulty,onMatch,onDemo }: {userId:strin
   return <div className="space-y-4">
     {userId?<Button size="lg" disabled={busy} onClick={()=>void(waiting?cancel():join())}>{waiting?"Cancel ranked search":"Find ranked opponent"}</Button>
       :<Link href="/sign-in?next=/duel" className="inline-block rounded-full bg-ink px-5 py-3 font-bold text-paper">Sign in for ranked play</Link>}
-    <p role="status" className="text-sm text-muted">{waiting?"Searching for a real player · "+ticket.difficulty+". Leaving this page expires the queue after 20 seconds.":"Ranked matches update Elo (K=32). One queue or active duel per account."}</p>
+    <p role="status" className="text-sm text-muted">{waiting?"Finding an opponent · "+ticket.difficulty+". Stay on this page to keep searching.":"Play someone near your rating. Wins earn points; your rating cannot drop below zero."}</p>
     {ticket?.state==="expired"?<p role="status" className="text-sm">Your search expired. Join again when ready.</p>:null}
     {error?<p role="alert" className="text-sm">{error}</p>:null}
-    <Button variant="secondary" onClick={onDemo}>Play a demo bot instead</Button>
+    <Button variant="secondary" onClick={onDemo}>Try a demo match</Button>
   </div>;
 }

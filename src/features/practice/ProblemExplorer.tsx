@@ -123,7 +123,7 @@ export function ProblemExplorer({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search by title, topic, or keyword"
+              placeholder="Search problems"
               className={cn(fieldClass, "w-full pl-10 placeholder:font-medium placeholder:text-muted")}
             />
           </div>
@@ -207,7 +207,7 @@ export function ProblemExplorer({
               ? "Sign in to track progress."
               : progress.state === "error"
                 ? "Progress could not be loaded."
-                : "Progress records once real judging launches."}
+                : "Submit solutions to track your progress."}
           </p>
           {filtersActive ? (
             <button

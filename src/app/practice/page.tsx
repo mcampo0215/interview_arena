@@ -15,7 +15,7 @@ export default async function PracticePage() {
       <PageHeader
         eyebrow="Solo practice"
         title="Problem explorer"
-        description="Original data structures and algorithms problems. Open one to work in a Python editor; Run and Submit are demo previews until backend judging exists."
+        description="Choose a problem, write a Python solution, and try the examples. Submit when you are ready to test the full solution."
         aside={
           <div className="flex flex-col items-start gap-2 md:items-end">
             <ProgressBadge total={summaries.length} />

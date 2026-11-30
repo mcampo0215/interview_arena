@@ -24,11 +24,11 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "InterviewArena — Competitive SWE interview practice",
+    default: "InterviewArena — Coding interview practice",
     template: "%s · InterviewArena",
   },
   description:
-    "Frontend prototype of a competition-first software engineering interview practice arena. All matches and results are simulated demo data.",
+    "Practice coding interviews in Python, challenge other players, and track your progress through ranked matches and tournaments.",
 };
 
 export const viewport: Viewport = {

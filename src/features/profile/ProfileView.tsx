@@ -246,7 +246,7 @@ export function ProfileView({
             Rank progression
           </h2>
           <span className="font-mono text-xs text-muted">
-            {saved ? "Verified ranked rating history" : `Last ${history.length} demo matches`}
+            {saved ? "Ranked rating history" : `Last ${history.length} demo matches`}
           </span>
         </div>
         <div className="rounded-3xl border border-line bg-surface p-4 sm:p-6">
@@ -273,7 +273,7 @@ export function ProfileView({
             />
           </div>
           <p role="status" className="font-mono text-xs text-muted">
-            {visibleMatches.length} {saved ? "loaded real matches" : "demo matches · simulated opponents"}
+            {visibleMatches.length} {saved ? "matches" : "demo matches"}
           </p>
           <ol className="grid gap-2">
             {visibleMatches.map((match) => (
@@ -306,7 +306,7 @@ export function ProfileView({
                 Achievements
               </h2>
               <span className="font-mono text-xs text-muted">
-                {saved ? "Verified · " : ""}
+                {saved ? "Unlocked · " : ""}
                 {unlocked} / {achievements.length}
               </span>
             </div>

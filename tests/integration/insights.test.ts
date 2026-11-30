@@ -87,7 +87,7 @@ describe("private judged evidence", () => {
     expect(result.recommendations).toHaveLength(3);
     expect(new Set(result.recommendations.map(r => r.topic)).size).toBe(3);
     expect(result.recommendations[0].slug).toBe(problems[0].slug);
-    expect(result.recommendations.every(r => r.reason.startsWith("All catalog problems solved."))).toBe(true);
+    expect(result.recommendations.every(r => r.reason.startsWith("All problems solved."))).toBe(true);
   });
   it("does not report retired catalog problems as current evidence", async () => {
     await fixture(adaId,"ticket-pair-budget");

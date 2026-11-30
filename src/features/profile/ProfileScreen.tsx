@@ -34,8 +34,8 @@ export function ProfileScreen(props: DemoProps) {
       >
         <p className="text-sm">
           {status === "error"
-            ? `Could not load your account (${error}). Showing the demo profile.`
-            : "You are viewing a demo profile. Sign in to save your name, avatar, and rating visibility."}
+            ? `Could not load your profile (${error}). The sample profile below is not your account.`
+            : "This is a demo profile. Sign in to see your rating, matches, and achievements."}
         </p>
         {status === "error" ? null : (
           <div className="flex flex-wrap gap-2">

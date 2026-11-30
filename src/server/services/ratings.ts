@@ -2,7 +2,7 @@ import "server-only";
 import type { Duel, Prisma } from "@/generated/prisma/client";
 export function eloDelta(winner: number, loser: number): number {
   const expected = 1 / (1 + 10 ** ((loser - winner) / 400));
-  return Math.min(loser, Math.max(0, Math.round(32 * (1 - expected))));
+  return Math.max(1, Math.round(32 * (1 - expected)));
 }
 /** Called only while holding the duel row lock, in the terminal-result transaction. */
 export async function recordRankedResult(tx: Prisma.TransactionClient, duel: Duel, now: Date) {
@@ -21,7 +21,7 @@ export async function recordRankedResult(tx: Prisma.TransactionClient, duel: Due
   const change = winner && loser ? eloDelta(winner.rating, loser.rating) : 0;
   for (const player of profiles) {
     const outcome = !duel.winnerId ? "Draw" : player.userId === duel.winnerId ? "Win" : "Loss";
-    const delta = outcome === "Draw" ? 0 : outcome === "Win" ? change : -change;
+    const delta = outcome === "Draw" ? 0 : outcome === "Win" ? change : -Math.min(player.rating, change);
     const previous = await tx.rankedStats.findUnique({ where: { userId: player.userId } });
     const streak = outcome === "Draw" ? 0 : outcome === "Win" ? Math.max(0, previous?.streak ?? 0) + 1 : Math.min(0, previous?.streak ?? 0) - 1;
     await tx.profile.update({ where: { userId: player.userId }, data: { rating: player.rating + delta } });

@@ -55,7 +55,7 @@ export function DuelLobby({
       <PageHeader
         eyebrow="1v1 competitive coding"
         title="Duel arena"
-        description={friendPanel ? "Find a ranked opponent, invite a friend to an unranked duel, or explore the labelled demo bot." : "Race a scripted demo opponent on the same problem against the clock. No real players are connected and your code is never executed in this prototype."}
+        description={friendPanel ? "Find an opponent, challenge a friend, or try a demo match." : "Try a demo match against a scripted opponent. Code is not tested and ratings do not change."}
         aside={<DemoTag>{friendPanel ? "Ranked & private duels" : "Simulated opponents"}</DemoTag>}
       />
 
@@ -123,7 +123,7 @@ export function DuelLobby({
                 <p className="mt-1 font-mono text-3xl font-bold tracking-widest text-lime">{roomCode}</p>
               </div>
               <p className="text-sm text-paper/70">
-                This code is for show only. Friend invites need the multiplayer backend, so nobody can join yet.
+                This is a sample code. It cannot be used to join a match.
               </p>
               <div className="flex flex-wrap gap-3">
                 <Button variant="inverse" onClick={copyCode}>
@@ -141,7 +141,7 @@ export function DuelLobby({
           ) : (
             <>
               <p className="text-paper/70">
-                Preview the private-room flow. A room code is generated in your browser; real invites arrive with the backend.
+                Try the demo room screen. Its sample code cannot invite another player.
               </p>
               <Button
                 variant="accent"
@@ -166,9 +166,9 @@ export function DuelLobby({
             {rankedPanel ? "How ranked duels work" : "How demo duels work"}
           </h2>
           <ul className="grid gap-2 text-sm text-ink/80">
-            <li>{rankedPanel ? "The queue pairs real accounts by difficulty and a widening rating window." : "Opponents follow a fixed script. Their progress and events are simulated."}</li>
-            <li>{rankedPanel ? "Run checks samples; the earliest received accepted Submit wins after pending earlier code resolves." : "Run and Submit are previews; nothing you write is executed or checked for correctness."}</li>
-            <li>{rankedPanel ? "Ranked forfeits count as losses. Draws and voided matches do not change ratings. Friend rooms and demo bots are unranked." : "The simulated result depends only on who submits first, not on whether code is right."}</li>
+            <li>{rankedPanel ? "Choose a difficulty and we will look for someone near your rating." : "You play against a scripted demo opponent."}</li>
+            <li>{rankedPanel ? "Run tries the examples. The first correct submission wins, even if its tests finish later." : "Code is not tested in demo matches."}</li>
+            <li>{rankedPanel ? "Forfeiting counts as a loss. Draws and cancelled matches do not change your rating. Friend and demo matches are unranked." : "The first submission wins the demo. Your rating does not change."}</li>
           </ul>
         </section>
       </div>

@@ -1,9 +1,10 @@
 import { z } from "zod";
+import { RANK_TIERS } from "@/lib/rank";
 import type { Difficulty, RankTier } from "@/types";
 export const queueSchema = z.strictObject({ difficulty: z.enum(["Easy","Medium","Hard"]), idempotencyKey: z.uuid() });
 export const pageSchema = z.strictObject({ limit: z.coerce.number().int().min(1).max(50).default(20), cursor: z.string().max(2048).optional() });
 export const rankingsSchema = pageSchema.extend({
-  q: z.string().trim().max(64).default(""), tier: z.enum(["all","Bronze","Silver","Gold","Platinum"]).default("all"),
+  q: z.string().trim().max(64).default(""), tier: z.enum(["all", ...RANK_TIERS]).default("all"),
   sort: z.enum(["rating","wins","streak","winrate"]).default("rating"),
 });
 export type RankingsInput = z.infer<typeof rankingsSchema>;

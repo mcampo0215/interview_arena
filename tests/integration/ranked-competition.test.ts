@@ -27,6 +27,8 @@ async function match(){
 beforeEach(async()=>{
   await resetUsers();ada=new Client();bob=new Client();await ada.signUp("ada");await bob.signUp("bob");
   a=(await prisma.user.findUniqueOrThrow({where:{handle:"ada"}})).id;b=(await prisma.user.findUniqueOrThrow({where:{handle:"bob"}})).id;
+  // Controlled legacy-rating fixtures preserve coverage for existing accounts above the floor.
+  await prisma.profile.updateMany({where:{userId:{in:[a,b]}},data:{rating:1200}});
   sa=(await prisma.session.findFirstOrThrow({where:{userId:a}})).id;sb=(await prisma.session.findFirstOrThrow({where:{userId:b}})).id;
   const [clock]=await prisma.$queryRaw<{at:Date}[]>`SELECT clock_timestamp() AS at`;
   await prisma.realtimeControl.upsert({where:{id:"local"},create:{id:"local",heartbeatAt:clock.at},update:{heartbeatAt:clock.at}});
@@ -93,9 +95,43 @@ describe("ranked queue",()=>{
   });
 });
 describe("rating ledger and truthful projections",()=>{
-  it("uses approved K=32 and conserves integer rating points",()=>{
+  it("uses K=32 with wins awarded at the zero floor",()=>{
     expect(eloDelta(1200,1200)).toBe(16);expect(eloDelta(1600,1200)).toBe(3);expect(eloDelta(1200,1600)).toBe(29);
-    expect(eloDelta(0,0)).toBe(0);
+    expect(eloDelta(0,0)).toBe(16);
+  });
+  it("awards a new zero-rated winner once while the loser remains at zero",async()=>{
+    await prisma.profile.updateMany({where:{userId:{in:[a,b]}},data:{rating:0}});
+    const id=await match();
+    await Promise.all([forfeitDuel(b,id),forfeitDuel(b,id),getDuel(a,id)]);
+    const winner=await getDuel(a,id),loser=await getDuel(b,id);
+    expect(winner.ratingDelta).toBe(16);expect(winner.ratingAfter).toBe(16);
+    expect(loser.ratingDelta).toBe(0);expect(loser.ratingAfter).toBe(0);
+    expect(await prisma.ratingEvent.count({where:{duelId:id}})).toBe(2);
+    expect((await achievements(a)).items.find(x=>x.id==="gold")?.unlocked).toBe(false);
+  });
+  it("clamps a partial loss at zero without reducing the winner's award",async()=>{
+    await prisma.profile.update({where:{userId:a},data:{rating:0}});
+    await prisma.profile.update({where:{userId:b},data:{rating:5}});
+    const id=await match();await forfeitDuel(b,id);
+    expect((await getDuel(a,id)).ratingDelta).toBe(16);
+    expect((await getDuel(b,id)).ratingDelta).toBe(-5);
+    expect((await prisma.profile.findUniqueOrThrow({where:{userId:b}})).rating).toBe(0);
+  });
+  it("keeps existing account ratings when another account is created at zero",async()=>{
+    const newcomer=new Client();await newcomer.signUp("newcomer");
+    expect((await (await newcomer.getMe()).json()).rating).toBe(0);
+    expect((await prisma.profile.findUniqueOrThrow({where:{userId:a}})).rating).toBe(1200);
+  });
+  it("uses the same division boundaries for public filtering and returned tier",async()=>{
+    const id=await match();await forfeitDuel(b,id);
+    await prisma.profile.update({where:{userId:a},data:{rating:600}});
+    await prisma.profile.update({where:{userId:b},data:{rating:599}});
+    const gold=await listRankings({...input,tier:"Gold 1"});
+    expect(gold.items.map(row=>[row.handle,row.tier])).toEqual([["ada","Gold 1"]]);
+    const silver=await listRankings({...input,tier:"Silver 3"});
+    expect(silver.items.map(row=>[row.handle,row.tier])).toEqual([["bob","Silver 3"]]);
+    await prisma.profile.update({where:{userId:a},data:{rating:5000}});
+    expect((await listRankings({...input,tier:"Zenith 3"})).items[0].tier).toBe("Zenith 3");
   });
   it("records a ranked forfeit once, including countdown dodges",async()=>{
     const id=await match();

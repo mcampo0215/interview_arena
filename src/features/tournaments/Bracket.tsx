@@ -1,4 +1,5 @@
 "use client";
+import { matchReasonLabel, roundStateLabel } from "@/lib/match-labels";
 
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, ChevronRight, Crown, Play } from "lucide-react";
@@ -141,7 +142,7 @@ export function Bracket({ name, bracket = {seeds:[],winners:[]}, live }: { name:
                         );
                       })}
                     </ul>
-                    {current ? <p className="px-2.5 pt-1 font-mono text-[10px] text-muted">{current.state.replaceAll("_"," ")}{current.reason ? " · "+current.reason.replaceAll("_"," ") : ""}</p> : null}
+                    {current ? <p className="px-2.5 pt-1 font-mono text-[10px] text-muted">{roundStateLabel(current.state)}{current.reason ? " · "+matchReasonLabel(current.reason) : ""}</p> : null}
                   </li>
                 );
               })}
@@ -167,7 +168,7 @@ export function Bracket({ name, bracket = {seeds:[],winners:[]}, live }: { name:
                 </motion.div>
               ) : (
                 <motion.p key="tbd" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="text-sm text-muted">
-                  {live ? (live.state==="cancelled" ? "No champion awarded" : "Awaiting real match results") : played < ROUND_NAMES.length ? "Still being played (simulated)" : "To be decided"}
+                  {live ? (live.state==="cancelled" ? "No champion awarded" : "Waiting for match results") : played < ROUND_NAMES.length ? "Still being played (simulated)" : "To be decided"}
                 </motion.p>
               )}
             </AnimatePresence>

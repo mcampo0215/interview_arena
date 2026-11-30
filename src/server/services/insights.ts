@@ -68,9 +68,9 @@ export async function getSkills(userId: string): Promise<SkillsDTO> {
       if (seen.has(p.topic)) return false;
       seen.add(p.topic); return true;
     }).slice(0, 3).map(p => ({ slug: p.slug, title: p.title, topic: p.topic, difficulty: p.difficulty,
-      reason: review ? "All catalog problems solved. Review a least-recently practiced problem."
-        : byProblem.has(p.id) ? "You submitted this problem but have no accepted Submit yet."
-        : "An unsolved problem to broaden your topic coverage." }));
+      reason: review ? "All problems solved. Revisit one you have not practiced recently."
+        : byProblem.has(p.id) ? "You have tried this problem but have not solved it yet."
+        : "Try a new problem in this topic." }));
     const recent = await tx.submission.findMany({ where: { userId, mode: "submit", status: "done", finishedAt: { not: null },
       verdict: { in: ["accepted","wrong_answer","time_limit","memory_limit","runtime_error","compile_error"] }, problem: { isActive: true } },
       orderBy: [{ finishedAt: "desc" }, { id: "desc" }], take: 5,

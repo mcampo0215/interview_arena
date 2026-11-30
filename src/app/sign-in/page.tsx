@@ -11,7 +11,7 @@ export default function SignInPage() {
       <PageHeader
         eyebrow="Account"
         title="Sign in"
-        description="Pick up where you left off. Your profile settings are saved to your account."
+        description="Welcome back. Sign in to keep practicing or find your next match."
       />
       <Suspense fallback={<div className="h-96 animate-pulse rounded-3xl bg-ink/5" />}>
         <AuthForm mode="sign-in" />

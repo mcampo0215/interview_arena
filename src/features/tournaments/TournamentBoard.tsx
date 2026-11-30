@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { matchReasonLabel, roundStateLabel } from "@/lib/match-labels";
 import { CalendarClock,Check,Trophy,Users } from "lucide-react";
 import { useRef } from "react";
 import { LiveDot } from "@/components/motion/LiveDot";
@@ -34,7 +35,7 @@ export function TournamentBoard(){
    return <li key={t.id} className={cn("flex min-w-0 flex-col justify-between gap-6 rounded-3xl border-2 p-6 transition-[box-shadow,border-color]",joined?"border-ink shadow-[6px_6px_0_0_var(--color-lime)]":"border-ink/15")}>
     <div className="space-y-4">
      <div className="flex flex-wrap items-center gap-2"><Badge tone={t.state==="registration"?"lime":t.state==="live"?"ink":"neutral"}>
-      {t.state==="live"?<LiveDot className="size-2" />:null}{t.state==="registration"?(t.registered>=8?"Full · waitlist":"Registration open"):t.state.replaceAll("_"," ")}
+      {t.state==="live"?<LiveDot className="size-2" />:null}{t.state==="registration"?(t.registered>=8?"Full · waitlist":"Registration open"):roundStateLabel(t.state)}
      </Badge><DifficultyBadge difficulty={t.difficulty} /><span className="font-mono text-xs text-muted">Unranked</span></div>
      <h2 className="break-words font-display text-2xl uppercase leading-tight sm:text-3xl">{t.name}</h2>
      <dl className="grid gap-1.5 text-sm">
@@ -50,18 +51,18 @@ export function TournamentBoard(){
      </Button>:<Link href={"/sign-in?next="+encodeURIComponent("/tournaments?event="+t.id)} className="rounded-full bg-ink px-5 py-2 font-bold text-paper">Sign in to register</Link>:null}
      {joined&&open?<Button disabled={events.busy||!!reg?.checkedIn||!inWindow} variant="accent" onClick={()=>void events.act(t.id,"check-in")}>{reg?.checkedIn?"Checked in":"Check in"}</Button>:null}
      <Button disabled={events.busy} variant="secondary" onClick={()=>view(t.id)}>View bracket</Button>
-    </div>{joined?<p className="font-mono text-xs text-muted">{reg?.status==="waitlist"?"Waitlist position "+reg.waitPosition+". ":""}{reg?.checkedIn?"Checked-in players are reserved for this tournament.":"Check in during the ten minutes before start."}</p>:null}</div>
+    </div>{joined?<p className="font-mono text-xs text-muted">{reg?.status==="waitlist"?"Waitlist position "+reg.waitPosition+". ":""}{reg?.checkedIn?"Your spot is reserved. Withdraw before the start if you want to play elsewhere.":"Check in during the ten minutes before start."}</p>:null}</div>
    </li>;
   })}</ul>
   {events.page?.nextCursor?<Button variant="secondary" disabled={events.busy} onClick={()=>void events.more()}>Load more events</Button>:null}
   {active?<section ref={bracketRef} aria-labelledby="bracket-title" className="scroll-mt-24 space-y-6">
    <div className="space-y-2"><p className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-muted">8-player bracket · unranked</p>
     <h2 id="bracket-title" className="break-words font-display text-3xl uppercase sm:text-4xl">{active.name}</h2></div>
-   <p className="text-sm text-muted">Check in before start. Your handle appears in the public seeded bracket. Confirm readiness within 60 seconds each round; one ready player advances on a no-show. Draws and service failures pause the bracket for organizer retry or cancellation. Elo is unchanged.</p>
-   {active.state==="paused"?<p role="status" className="rounded-2xl border-2 border-ink p-4">Tournament paused: {active.reason?.replaceAll("_"," ")}. Existing match clocks continue. Organizer retry or cancellation is required; a pause expires after 30 minutes.</p>:null}
-   {active.state==="cancelled"?<p role="status">Tournament cancelled: {active.reason?.replaceAll("_"," ")}. No champion was awarded.</p>:null}
+   <p className="text-sm text-muted">Check in before the start, then confirm you are ready within 60 seconds each round. If only one player is ready, they advance. Draws and service problems pause the bracket for the organizer to review. Your handle is public in the bracket. Your rating does not change.</p>
+   {active.state==="paused"?<p role="status" className="rounded-2xl border-2 border-ink p-4">Tournament paused: {matchReasonLabel(active.reason)}. Any match already in progress keeps running. The organizer can restart the round or cancel the tournament. A pause lasting 30 minutes cancels the tournament.</p>:null}
+   {active.state==="cancelled"?<p role="status">Tournament cancelled: {matchReasonLabel(active.reason)}. No champion was awarded.</p>:null}
    {ownMatch?<div className="flex flex-wrap items-center gap-4 rounded-2xl border-2 border-ink bg-surface p-4">
-    <p role="status" className="text-sm font-bold">Your round: {["Quarterfinals","Semifinals","Final"][ownMatch.round]} · {ownMatch.state.replaceAll("_"," ")}{ownMatch.readyBy&&ownMatch.state==="ready"?" · Ready by "+new Date(ownMatch.readyBy).toLocaleTimeString():""}</p>
+    <p role="status" className="text-sm font-bold">Your round: {["Quarterfinals","Semifinals","Final"][ownMatch.round]} · {roundStateLabel(ownMatch.state)}{ownMatch.readyBy&&ownMatch.state==="ready"?" · Ready by "+new Date(ownMatch.readyBy).toLocaleTimeString():""}</p>
     {ownMatch.canReady?<Button variant="accent" disabled={events.busy||ownMatch.youReady} onClick={()=>void events.act(active.id,"ready",ownMatch.id)}>{ownMatch.youReady?"Ready · waiting":"I am ready"}</Button>:null}
     {ownMatch.duelId?<Link href={"/duel?match="+encodeURIComponent(ownMatch.duelId)} className="rounded-full bg-lime px-5 py-2 font-bold text-on-lime">Open your match</Link>:null}
    </div>:null}

@@ -79,7 +79,7 @@ export function MatchmakingOverlay({
               {difficulty} · {formatClock(setup.durationSec)} time limit
             </p>
             <p role="status" className="text-sm text-muted">
-              Simulated search. No real players are being matched.
+              Demo match against a scripted opponent.
             </p>
           </div>
         </div>

@@ -150,7 +150,7 @@ describe("real match association and safe progression",()=>{
   expect(result.players.find(p=>p.id===result.championEntryId)?.seed).toBe(1);
   expect(result.matches.filter(m=>m.state==="completed")).toHaveLength(7);
   expect(await prisma.tournamentAttempt.count()).toBe(7);expect(await prisma.ratingEvent.count()).toBe(0);
-  expect((await prisma.profile.findMany()).every(p=>p.rating===1200)).toBe(true);expect(await prisma.tournamentSeat.count()).toBe(0);
+  expect((await prisma.profile.findMany()).every(p=>p.rating===0)).toBe(true);expect(await prisma.tournamentSeat.count()).toBe(0);
   const final=result.matches.find(m=>m.round===2)!;
   await expect(prisma.tournamentMatch.update({where:{id:final.id},data:{winnerEntryId:final.bEntryId}})).rejects.toThrow();
   await expect(cancelTournament(t.id,"cannot rewrite winner")).rejects.toMatchObject({status:409});

@@ -23,8 +23,8 @@ describe("sign-up and session", () => {
       displayName: "Player Ada_Dev",
       avatarColor: "lime",
       showRating: true,
-      rating: 1200,
-      tier: "Bronze",
+      rating: 0,
+      tier: "Bronze 1",
     });
   });
 
@@ -105,7 +105,7 @@ describe("PATCH /api/v1/me", () => {
       expect(response.status).toBe(422);
       expect(((await response.json()) as ApiErrorBody).error.code).toBe("validation_failed");
     }
-    expect((await prisma.profile.findFirstOrThrow()).rating).toBe(1200);
+    expect((await prisma.profile.findFirstOrThrow()).rating).toBe(0);
   });
 
   it("rejects cross-origin and missing-origin mutations", async () => {

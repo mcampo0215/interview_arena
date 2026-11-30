@@ -56,7 +56,7 @@ export function OrbitRadar({ className }: { className?: string }) {
   return (
     <div
       role="img"
-      aria-label="Animated radar showing simulated demo players orbiting the arena"
+      aria-label="Demo illustration of players around the arena"
       className={cn("relative aspect-square w-full select-none", className)}
     >
       {PARTICLES.map((particle, index) => (

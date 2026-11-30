@@ -96,7 +96,7 @@ try {
   const wrong = "def "+entry+"(*args): return None";
   await evaluate(bob,"globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('duel-"+id+"')).setValue("+JSON.stringify(wrong)+"); true");
   await evaluate(bob,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Guest real Run failed",300);
+  await until(bob,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Guest real Run failed",300);
   assert.equal((await evaluate(ada,"fetch('/api/v1/duels/"+id+"').then(r=>r.json())")).state,"active");
   report.checks.push("Independent guest code is actually judged; Run never ends the duel");
   for (const width of report.widths) {
@@ -125,7 +125,7 @@ try {
   assert.ok(Date.parse(returned.serverTime)>Date.parse(one.serverTime));
   report.checks.push("Activity leave/return reconnects without pausing deadline or losing the Monaco draft");
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Host real Run failed",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Host real Run failed",300);
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Submit').click(); true");
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Send submission').click(); true");
   await until(ada,"document.querySelector('h1')?.textContent==='You win'","Accepted submission did not settle host result",600);
@@ -137,9 +137,9 @@ try {
   const peer = await evaluate(bob,"fetch('/api/v1/me/progress').then(r=>r.json())");
   assert.equal(peer.items.length,0);
   for (const session of sessions) {
-    const own = await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())"); assert.equal(own.rating,session===ada?1216:1184);
+    const own = await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())"); assert.equal(own.rating,session===ada?16:0);
   }
-  report.checks.push("Actual gVisor acceptance settles one winner, private progress and exactly-once +16/-16 ratings");
+  report.checks.push("Actual gVisor acceptance settles one winner, private progress and exactly-once +16/0 ratings at the zero floor");
   await navigate(bob,"/duel?match="+id);
   await until(bob,"document.querySelector('h1')?.textContent==='Opponent wins'","Saved result did not survive reload");
 
@@ -148,7 +148,7 @@ try {
   const history=await evaluate(ada,"fetch('/api/v1/me/matches').then(r=>r.json())");
   assert.equal(history.items[0].id,id); assert.equal(history.items[0].outcome,"Win");
   const standings=await evaluate(ada,"fetch('/api/v1/rankings').then(r=>r.json())");
-  assert.equal(standings.items.find(r=>r.handle===handles[0]).rating,1216);
+  assert.equal(standings.items.find(r=>r.handle===handles[0]).rating,16);
   const hidden=await evaluate(ada,"fetch('/api/v1/me',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({showRating:false})}).then(r=>r.status)");
   assert.equal(hidden,200);
   const privacy=await evaluate(bob,"fetch('/api/v1/rankings?q="+handles[0]+"').then(r=>r.json())");
@@ -157,9 +157,20 @@ try {
   report.checks.push("Real leaderboard, own history and rating ledger reconcile; hidden rating disappears publicly");
   for(const route of ["/profile","/rankings"]) {
     await navigate(ada,route);
-    await until(ada,route==="/profile" ? "document.body.textContent.includes('Verified ranked rating history') && Array.from(document.querySelectorAll('a')).some(a=>a.textContent==='View result')" : "document.querySelector('table')!==null","Real "+route+" data did not load");
+    await until(ada,route==="/profile" ? "document.body.textContent.includes('Ranked rating history') && Array.from(document.querySelectorAll('a')).some(a=>a.textContent==='View result')" : "document.querySelector('table')!==null","Real "+route+" data did not load");
     if(route==="/profile") {
       assert.ok(await evaluate(ada,"Array.from(document.querySelectorAll('li')).some(e=>e.textContent.includes('Ranked Victory')&&e.textContent.includes('(unlocked)'))"));
+    }
+    if(route==="/rankings"){
+      const selector="(()=>{const label=Array.from(document.querySelectorAll('label')).find(l=>l.textContent==='Tier');return document.getElementById(label.htmlFor)})()";
+      assert.equal(await evaluate(ada,selector+".options.length"),22);
+      await evaluate(ada,"(()=>{const input=document.querySelector('input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,"+JSON.stringify(handles[0])+");input.dispatchEvent(new Event('input',{bubbles:true}));const select="+selector+";select.value='Zenith 3';select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+      await until(ada,"document.body.textContent.includes('No players match') && Array.from(document.querySelectorAll('[role=status]')).some(p=>p.textContent==='Showing 0 of 0 ranked players')","Top division filter did not show an honest empty result");
+      await evaluate(ada,"(()=>{const select="+selector+";select.value='Bronze 1';select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+      await until(ada,"Boolean(document.querySelector('table')) && document.body.textContent.includes("+JSON.stringify(handles[0])+") && document.body.textContent.includes('Bronze 1')","Bronze division filter did not restore the real winner");
+      await evaluate(ada,"(()=>{const input=document.querySelector('input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'');input.dispatchEvent(new Event('input',{bubbles:true}));const select="+selector+";select.value='all';select.dispatchEvent(new Event('change',{bubbles:true}));return true})()");
+      await until(ada,"Boolean(document.querySelector('table')) && document.body.textContent.includes("+JSON.stringify(handles[0])+")","All-tier results did not recover");
+      report.checks.push("All twenty-one division options are present; highest-division empty filtering and Bronze 1/all recovery work");
     }
     for(const width of report.widths) {
       await call("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false},ada);

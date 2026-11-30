@@ -58,8 +58,7 @@ export function DuelResults({
       <div className="rounded-2xl border-2 border-dashed border-ink/30 px-5 py-4">
         <p className="font-mono text-xs font-bold uppercase tracking-widest">Demo result — code not executed</p>
         <p className="mt-1 text-sm text-muted">
-          This outcome is decided only by submission timing against a scripted opponent. Your code was not run or judged,
-          and your rating is unchanged because demo matches are unranked.
+          In this demo, the first submission wins. Your code was not tested and your rating has not changed.
         </p>
       </div>
 

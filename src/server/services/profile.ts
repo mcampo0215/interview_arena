@@ -1,6 +1,6 @@
 import "server-only";
 import type { UpdateMeInput } from "@/lib/validation/profile";
-import { tierFor } from "@/lib/rank";
+import { tierFor, INITIAL_RATING } from "@/lib/rank";
 import { prisma } from "@/server/db/client";
 import type { MeDTO } from "@/types/api";
 
@@ -14,7 +14,7 @@ async function loadMe(userId: string): Promise<MeDTO | null> {
   if (!user) return null;
   // Profiles are normally created at sign-up; create defaults if that hook ever failed.
   const profile =
-    user.profile ?? (await prisma.profile.upsert({ where: { userId }, create: { userId }, update: {} }));
+    user.profile ?? (await prisma.profile.upsert({ where: { userId }, create: { userId, rating: INITIAL_RATING }, update: {} }));
   return {
     id: user.id,
     handle: user.handle,
@@ -42,7 +42,7 @@ export async function updateMe(userId: string, input: UpdateMeInput): Promise<Me
         ...(input.avatarColor !== undefined ? { avatarColor: input.avatarColor } : {}),
         ...(input.showRating !== undefined ? { showRating: input.showRating } : {}),
       };
-      await tx.profile.upsert({ where: { userId }, create: { userId, ...data }, update: data });
+      await tx.profile.upsert({ where: { userId }, create: { userId, rating: INITIAL_RATING, ...data }, update: data });
     }
   });
   return loadMe(userId);

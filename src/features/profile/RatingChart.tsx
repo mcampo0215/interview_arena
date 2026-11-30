@@ -8,8 +8,8 @@ const H = 220;
 const PAD = { top: 16, right: 16, bottom: 28, left: 44 };
 
 export function RatingChart({ history: supplied, demo = true }: { history: readonly number[]; demo?: boolean }) {
-  const history = supplied.length ? supplied : [1200];
-  const min = Math.floor((Math.min(...history) - 40) / 50) * 50;
+  const history = supplied.length ? supplied : [0];
+  const min = Math.max(0, Math.floor((Math.min(...history) - 40) / 50) * 50);
   const max = Math.ceil((Math.max(...history) + 40) / 50) * 50;
   const x = (index: number) => PAD.left + (index / Math.max(1, history.length - 1)) * (W - PAD.left - PAD.right);
   const y = (rating: number) => PAD.top + (1 - (rating - min) / (max - min)) * (H - PAD.top - PAD.bottom);

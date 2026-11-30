@@ -23,7 +23,7 @@ export function HomeHero({ overview, failed }: { overview: HomeDTO | null; faile
   const events: TickerEvent[] = overview?.tournaments.length ? overview.tournaments.map(t => ({
     id: t.id, label: t.state === "registration" ? "Scheduled" : t.state === "live" ? "Live bracket" : "Paused bracket",
     action: t.name, detail: new Date(t.startsAt).toLocaleString(),
-  })) : overview ? [{ id: "catalog", label: "Catalog", action: overview.problemCount + " active problems",
+  })) : overview ? [{ id: "catalog", label: "Practice", action: overview.problemCount + " problems",
     detail: overview.topicCount + " topics · no events scheduled" }] : [];
   const [paused, setPaused] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -40,7 +40,7 @@ export function HomeHero({ overview, failed }: { overview: HomeDTO | null; faile
           <div className="relative z-10 space-y-7">
             <p className="inline-flex items-center gap-2.5 rounded-full border border-ink/15 bg-paper px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-widest">
               <LiveDot />
-              Software engineering · local beta
+              Software engineering interviews
             </p>
 
             <h1
@@ -67,7 +67,7 @@ export function HomeHero({ overview, failed }: { overview: HomeDTO | null; faile
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.4 }}
             >
-              Sharpen data structures and algorithms in timed 1v1 duels, brackets, and solo drills. Practice and competition use real local Python judging.
+              Solve coding problems in Python, race another player, and track your progress.
             </motion.p>
 
             <motion.div
@@ -117,7 +117,7 @@ export function HomeHero({ overview, failed }: { overview: HomeDTO | null; faile
         <div className="flex items-center justify-between gap-3 border-b border-paper/15 px-4 py-2.5 sm:border-b-0 sm:border-r sm:px-6">
           <span className="flex items-center gap-2 font-mono text-xs font-semibold uppercase tracking-widest text-lime">
             <LiveDot />
-            Public schedule
+            Tournaments
           </span>
           <button
             type="button"
@@ -130,7 +130,7 @@ export function HomeHero({ overview, failed }: { overview: HomeDTO | null; faile
           </button>
         </div>
         <div className="min-w-0 flex-1 py-3">
-          {overview ? <Ticker events={events} label="Public tournament schedule and catalog" /> : <p role="status" className="px-6 text-sm text-paper/80">{failed ? "Public schedule unavailable." : "Loading public schedule…"}</p>}
+          {overview ? <Ticker events={events} label="Public tournament schedule and catalog" /> : <p role="status" className="px-6 text-sm text-paper/80">{failed ? "Tournaments unavailable." : "Loading public schedule…"}</p>}
         </div>
       </div>
     </div>

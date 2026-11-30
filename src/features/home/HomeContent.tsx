@@ -11,7 +11,7 @@ export function HomeContent() {
       if (!response.ok) throw new Error("Home overview unavailable.");
       return response.json() as Promise<HomeDTO>;
     }).then(value => { if (!cancelled) { setData(value); setError(""); } })
-      .catch(() => { if (!cancelled) setError("The catalog and schedule could not be refreshed."); });
+      .catch(() => { if (!cancelled) setError("Could not load the problems and tournaments. Please try again."); });
     return () => { cancelled = true; };
   }, [revision]);
   return <>

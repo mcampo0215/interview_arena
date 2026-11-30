@@ -3,21 +3,15 @@
 import { Flame, Search, Snowflake } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { RankEmblem } from "@/components/ui/RankEmblem";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+
 import { cn } from "@/lib/cn";
-import { tierFor } from "@/lib/rank";
+import { tierFor, RANK_TIERS } from "@/lib/rank";
 import type { LeaderboardEntry, RankTier } from "@/types";
 
 export type TierFilter = "all" | RankTier;
 export type SortKey = "rating" | "wins" | "streak" | "winrate";
 
-const TIER_OPTIONS: readonly { value: TierFilter; label: string }[] = [
-  { value: "all", label: "All tiers" },
-  { value: "Platinum", label: "Platinum" },
-  { value: "Gold", label: "Gold" },
-  { value: "Silver", label: "Silver" },
-  { value: "Bronze", label: "Bronze" },
-];
+const TIER_OPTIONS: readonly { value: TierFilter; label: string }[] = [{ value: "all", label: "All tiers" }, ...RANK_TIERS.map(tier => ({ value: tier, label: tier }))];
 
 const SORT_LABEL: Record<SortKey, string> = {
   rating: "Rating",
@@ -52,6 +46,7 @@ export function Leaderboard({ entries, remote }: { entries: readonly Leaderboard
   const setQuery=remote?.onQuery??setLocalQuery, setTier=remote?.onTier??setLocalTier, setSort=remote?.onSort??setLocalSort;
   const searchId = useId();
   const sortId = useId();
+  const tierId = useId();
 
   // Rank is always the rating position, regardless of filters or sort.
   const ranked = useMemo(
@@ -111,7 +106,7 @@ export function Leaderboard({ entries, remote }: { entries: readonly Leaderboard
             className="h-11 w-full rounded-full border-2 border-ink/15 bg-paper pl-10 pr-4 text-sm font-semibold placeholder:text-muted hover:border-ink/40 focus-visible:border-ink"
           />
         </div>
-        <SegmentedControl label="Filter by tier" options={TIER_OPTIONS} value={tier} onChange={setTier} />
+        <div className="flex items-center gap-2"><label htmlFor={tierId} className="text-xs font-bold uppercase tracking-wider text-muted">Tier</label><select id={tierId} value={tier} onChange={event => setTier(event.target.value as TierFilter)} className="h-11 min-w-0 rounded-full border-2 border-ink/15 bg-paper px-4 text-sm font-semibold hover:border-ink/40">{TIER_OPTIONS.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>
         <div className="flex items-center gap-2">
           <label htmlFor={sortId} className="text-xs font-bold uppercase tracking-wider text-muted">
             Sort

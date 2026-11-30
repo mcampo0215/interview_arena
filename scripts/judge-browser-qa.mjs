@@ -77,12 +77,12 @@ try {
   const source="def ticket_pair(prices,budget):\n seen={}\n for j,p in enumerate(prices):\n  if budget-p in seen: return [seen[budget-p],j]\n  seen.setdefault(p,j)";
   await evaluate(ada,`globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('ticket-pair-budget')).setValue(${JSON.stringify(source)}); true`);
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Real sample Run did not finish",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Real sample Run did not finish",300);
   const runProgress=await evaluate(ada,"fetch('/api/v1/me/progress').then(r=>r.json())");
   assert.equal(runProgress.items.length,0);
   report.checks.push("Monaco Run produces actual sample verdict without progress");
   await evaluate(ada,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Submit').click(); true");
-  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission judged against the problem suite.')","Real Submit did not finish",300);
+  await until(ada,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Submission complete.')","Real Submit did not finish",300);
   assert.ok(await evaluate(ada,"document.querySelector('[aria-labelledby=console-title]').textContent.toLowerCase().includes('accepted')"));
   const progress=await evaluate(ada,"fetch('/api/v1/me/progress').then(r=>r.json())");
   assert.equal(progress.items[0].status,"solved"); assert.equal(progress.items[0].attempts,1);

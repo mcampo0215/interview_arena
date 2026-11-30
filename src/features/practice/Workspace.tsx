@@ -92,7 +92,7 @@ export function Workspace({
               <option value="python">Python 3</option>
             </select>
             <span id={`${languageId}-note`} className="hidden font-mono text-[11px] text-paper/55 sm:inline">
-              More languages after backend judging
+              Python only
             </span>
             <span
               className={cn(

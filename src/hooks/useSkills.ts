@@ -11,10 +11,10 @@ export function useSkills() {
     if (!owner) return;
     let cancelled = false;
     void fetch("/api/v1/me/skills", { cache: "no-store" }).then(async response => {
-      if (!response.ok) throw new Error(response.status === 429 ? "Too many refreshes. Try again in a minute." : "Could not load your judged attempts.");
+      if (!response.ok) throw new Error(response.status === 429 ? "Too many refreshes. Try again in a minute." : "Could not load your results.");
       return response.json() as Promise<SkillsDTO>;
     }).then(data => { if (!cancelled) setLoaded({ owner, data, error: "" }); })
-      .catch(() => { if (!cancelled) setLoaded({ owner, data: null, error: "Could not load your judged attempts. Retry shortly." }); });
+      .catch(() => { if (!cancelled) setLoaded({ owner, data: null, error: "Could not load your results. Please try again." }); });
     return () => { cancelled = true; };
   }, [owner, revision]);
   const current = loaded?.owner === owner ? loaded : null;

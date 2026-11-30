@@ -21,7 +21,8 @@ export interface TickerEvent {
 
 export type ProblemStatus = "solved" | "attempted" | "todo";
 
-export type RankTier = "Bronze" | "Silver" | "Gold" | "Platinum";
+export type RankFamily = "Bronze" | "Silver" | "Gold" | "Platinum" | "Sapphire" | "Obsidian" | "Zenith";
+export type RankTier = `${RankFamily} ${1 | 2 | 3}`;
 
 export interface DuelPlayer {
   handle: string;

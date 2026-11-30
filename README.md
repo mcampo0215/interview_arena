@@ -2,7 +2,7 @@
 
 A competition-first software engineering interview practice platform. Local services power practice, competition and evidence-based coaching. Public deployment remains subject to the review gates below.
 
-- **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. Every account starts at a 1200 rating. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
+- **Real today:** email/password accounts (Better Auth), sessions, and a saved profile: display name, avatar color, and rating visibility. New accounts start at 0 rating in Bronze 1; existing numeric ratings and history are retained. The 18-problem catalog is served from PostgreSQL, with structured sample tests, hidden judge suites (server-only), and per-user progress tracking.
 - **Local Python judge:** authenticated Run/Submit, a durable PostgreSQL queue, a separate restricted worker, and a fixed-policy gVisor broker in a dedicated WSL2 distribution. Execution is disabled until the installed runtime passes security/calibration checks and is explicitly activated.
 - **Private friend duels:** real authenticated rooms, synchronized server time, isolated Python judging, reconnects, forfeits, and saved unranked results. Requires the separate local duel service.
 - **Ranked competition:** real difficulty/rating matchmaking, atomic Elo settlement, public paginated rankings, and private match/rating history plus earned achievements.
@@ -90,9 +90,10 @@ npm.cmd run judge:worker  # existing verified gVisor judge
 npm.cmd run duel:server   # authenticated Socket.IO at 127.0.0.1:3001
 ```
 
-Open `/duel`, sign in, choose a difficulty, and create a private room. Open its copied invite in a second browser profile or private window with another account. These loopback addresses work on this computer only. Do not run dev and start together on port 3000.
+Open `/duel`, sign in, choose a difficulty, and create a private room. Copy its invite code and paste it into Play a friend in a second browser profile or private window with another account. These loopback addresses work on this computer only. Do not run dev and start together on port 3000.
 
-- Invites contain 128 random bits, expire after ten minutes, and admit exactly one guest. A player has at most one open private room. Create requests use account-scoped idempotency keys. Creation is limited to 10 requests/hour/account; joins, including failed guesses, to 20/minute/account.
+- Invites display and copy a 32-character code containing 128 random bits, expire after ten minutes, and admit exactly one guest. A player has at most one open private room. Create requests use account-scoped idempotency keys. Creation is limited to 10 requests/hour/account; joins, including failed guesses, to 20/minute/account.
+- The join input has no character cap and never truncates pasted text. Old full invite links also work: the client extracts and validates the code without fetching the pasted URL. Invalid text shows a clear error; only a validated 32-character hexadecimal code reaches the existing rate-limited API. Copy confirmation is visible, and the read-only code selects on focus for manual copying.
 - The server pins a public problem snapshot, immutable private suite, runtime, and policy. The problem stays hidden until the synchronized four-second countdown ends. Easy/Medium/Hard last 10/15/20 minutes.
 - Run checks samples and cannot win. Submit may be retried after wrong answers, subject to the existing judge quotas. Code must arrive within the match window, using the PostgreSQL clock. Earliest received accepted final Submit wins, after earlier pending finals resolve. Exact millisecond receipt ties across players draw.
 - At deadline, on-time pending finals receive up to five minutes to finish. No accepted final means a draw. A relevant terminal judge error, exhausted infrastructure grace, or realtime outage voids the match; ratings never change for private rooms.
@@ -115,16 +116,35 @@ Use the same app, judge worker, and duel service terminals shown above. Apply `n
 - The queue is PostgreSQL-backed and serialized with room admission. Matching starts with the oldest eligible ticket and requires the same difficulty and a rating difference within 200, widening by 50 every 15 seconds to 600. At most 100 accounts wait.
 - Sessions must be valid. Heartbeat runs every five seconds; 20 seconds without refresh expires the search, as does ten minutes total wait. Session revocation removes its ticket. Queue entry requests are capped at 10/minute/account; heartbeat requests at 30/minute/account.
 - Authenticated `watch_queue(ticketId)` sockets receive owner-only `queue_snapshot` updates. Successful pairing notifies both users immediately, then uses the existing four-second synchronized countdown and pinned judge policy.
-- Ranked wins use Elo K=32, initial rating 1200: round the winner's expected gain once and apply its negative to the loser. Transfers are bounded by the loser's available points (minimum rating zero). Draws have zero rating change; ranked draws reset streaks. Active/countdown ranked forfeits count as losses. Private/bot/voided matches never change ratings.
+- Ranked wins use Elo K=32 with new accounts starting at 0. The winner receives the rounded expected-score award (minimum one); the loser loses up to that amount, stopping at zero. Two fresh zero-rated opponents produce +16/0. Points are not conserved at the floor. Draws have zero rating change; ranked draws reset streaks. Active/countdown ranked forfeits count as losses. Private/bot/tournament/voided matches never change ratings.
 - Terminal result, both rating-ledger rows, profile ratings, ranked statistics and seat release commit together. Unique duel/player keys and row locks prevent duplicate settlement. Direct ledger updates/deletes are rejected; parent-record cascades support account/QA cleanup.
 - `/rankings` contains only accounts with an actual completed ranked match and public rating enabled. Search, tier and all four sort orders run on the server. Rating/handle ties are deterministic; opaque keyset cursors bind the active filters. Global public rating rank stays visible under sorting/filtering. Standings are live, so scores may change between pages.
 - Signed-in `/profile` uses owner-only, paginated match and rating history. Private matches appear without a rating change; cancelled matches are labelled. Empty rating history displays the real current rating rather than a fabricated chart.
 - Six achievements use verified evidence: first accepted solution, first completed duel, first ranked win, three consecutive ranked wins, Gold, and Platinum. Grants persist once; `earnedAt` records first server verification, including older evidence checked on a profile read. No editor surveillance or guessed skill scores.
 
-Run `node scripts/ranked-browser-qa.mjs` with the three services running for two actual Edge sessions, real Python acceptance, +16/-16 settlement, history/standings reconciliation, rating privacy, Activity draft/reconnect, and five-width/two-theme checks. Proof remains ignored at `.judge/ranked-browser-qa.json`. The script only creates/deletes its own `qa_p5_` accounts.
+Run `node scripts/ranked-browser-qa.mjs` with the three services running for two actual Edge sessions, real Python acceptance, +16/0 settlement for new zero-rated opponents, history/standings reconciliation, rating privacy, Activity draft/reconnect, and five-width/two-theme checks. Proof remains ignored at `.judge/ranked-browser-qa.json`. The script only creates/deletes its own `qa_p5_` accounts.
 
 Public deployment and collusion/anti-cheat/load/backup/privacy-deletion policy reviews remain separate work. Email verification/reset are still off; no public matchmaking hosting was enabled.
 
+
+
+### Rating ladder and starting points
+
+New accounts start at **0, Bronze 1**. Existing accounts keep their stored numeric ratings and immutable history; their displayed tier uses the new ladder. Each family has divisions 1, 2 and 3, with division 3 highest.
+
+| Family | Division 1 starts | Division 2 starts | Division 3 starts |
+| --- | ---: | ---: | ---: |
+| Bronze | 0 | 100 | 200 |
+| Silver | 300 | 400 | 500 |
+| Gold | 600 | 700 | 800 |
+| Platinum | 900 | 1000 | 1100 |
+| Sapphire | 1200 | 1300 | 1400 |
+| Obsidian | 1500 | 1600 | 1700 |
+| Zenith | 1800 | 1900 | 2000 |
+
+Every division spans 100 points except Zenith 3, which has no upper limit. Profile progress, emblems, demo-player labels, leaderboard filter validation/SQL and achievement thresholds use the same ladder. Gold/Platinum achievements begin at 600/900 from actual ranked evidence; existing grants persist.
+
+Ranked wins use the K=32 expected-score formula, rounded to an integer, with a minimum win award of one point. The winner receives the full award; the loser loses that amount up to their current rating, stopping at zero. Two zero-rated opponents therefore finish at 16 and 0 after an equal-rating win. At the floor, points awarded and removed can differ; this is an intentional approved progression rule. Draws are unchanged, private/tournament games stay unranked, and settlement remains atomic and exactly once.
 
 ## Local tournaments (Phase 6)
 

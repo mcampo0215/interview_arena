@@ -124,7 +124,7 @@ describe("receipt order, timeouts and exactly-once outcomes", () => {
     expect(snapshots.every((s) => s.winnerId === a && s.state === "completed")).toBe(true);
     expect(await prisma.duelEvent.count({ where: { duelId: id, kind: "match_ended" } })).toBe(1);
     expect(await prisma.activeDuelSeat.count()).toBe(0);
-    expect((await prisma.profile.findMany()).every((p) => p.rating === 1200)).toBe(true);
+    expect((await prisma.profile.findMany()).every((p) => p.rating === 0)).toBe(true);
   });
   it("draws exact recorded-time ties across players", async () => {
     const { id, slug } = await match();

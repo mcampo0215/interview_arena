@@ -222,7 +222,7 @@ export function MatchView({
             {locked ? (
               <div className="absolute inset-0 z-10 grid place-items-center bg-editor/70 backdrop-blur-[2px]">
                 <p className="rounded-full border border-paper/30 bg-editor px-4 py-2 font-mono text-sm">
-                  {state.submitting ? "Submitting demo answer… not executed" : "Paused · editor locked"}
+                  {state.submitting ? "Finishing demo match…" : "Paused · editor locked"}
                 </p>
               </div>
             ) : null}
@@ -231,7 +231,7 @@ export function MatchView({
           <section aria-labelledby="feed-title" className="flex min-h-0 flex-col border-t border-editor-line bg-[#0c0d0e] lg:h-[34%]">
             <h2 id="feed-title" className="flex items-center justify-between border-b border-editor-line px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-widest">
               Match feed
-              <span className="font-normal normal-case tracking-normal text-paper/50">Opponent activity is simulated</span>
+              <span className="font-normal normal-case tracking-normal text-paper/50">Demo opponent</span>
             </h2>
             <ol role="log" aria-label="Match events" className="max-h-56 space-y-1.5 overflow-y-auto p-3 lg:max-h-none lg:flex-1">
               <AnimatePresence initial={false}>

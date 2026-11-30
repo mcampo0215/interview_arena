@@ -3,7 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 import { z } from "zod";
 import { prisma } from "@/server/db/client";
 import { ApiError } from "@/server/api/errors";
-import { tierFor } from "@/lib/rank";
+import { tierFor, tierBounds, GOLD_RATING, PLATINUM_RATING } from "@/lib/rank";
 import type { RankingsInput, RankingsDTO, MatchesDTO, RatingHistoryDTO, AchievementDTO, MatchDTO } from "@/lib/validation/competition";
 function encode(value: unknown) { return Buffer.from(JSON.stringify(value)).toString("base64url"); }
 function decode<T>(cursor: string | undefined, schema: z.ZodType<T>): T | null {
@@ -17,7 +17,7 @@ export async function listRankings(input: RankingsInput, viewerId?: string): Pro
   if (cursor && cursor.key !== key) throw new ApiError(422,"validation_failed","Cursor does not match these filters.");
   const score = { rating: Prisma.sql`p.rating::double precision`, wins: Prisma.sql`s.wins::double precision`,
     streak: Prisma.sql`s.streak::double precision`, winrate: Prisma.sql`s.wins::double precision/GREATEST(1,s.wins+s.losses+s.draws)` }[input.sort];
-  const bounds = { all: [0,2147483647], Bronze: [0,1299], Silver:[1300,1499], Gold:[1500,1699], Platinum:[1700,2147483647] }[input.tier];
+  const bounds = tierBounds(input.tier);
   const after = cursor ? Prisma.sql`AND (score < ${cursor.score} OR (score = ${cursor.score} AND (rating < ${cursor.rating}
     OR (rating = ${cursor.rating} AND handle > ${cursor.handle}))))` : Prisma.empty;
   const rows = await prisma.$queryRaw<{ userId: string; handle: string; rating: number; wins: number; losses: number; draws: number; streak: number; rank: bigint; score: number; total: bigint }[]>(Prisma.sql`
@@ -79,7 +79,7 @@ export async function achievements(userId:string):Promise<{items:AchievementDTO[
     prisma.rankedStats.findUnique({where:{userId}}),
     prisma.ratingEvent.aggregate({where:{userId},_max:{after:true}}),
   ]);
-  const earned=[solved>0,finished>0,(stats?.wins??0)>0,(stats?.bestWinStreak??0)>=3,(peak._max.after??1200)>=1500,(peak._max.after??1200)>=1700];
+  const earned=[solved>0,finished>0,(stats?.wins??0)>0,(stats?.bestWinStreak??0)>=3,(peak._max.after??0)>=GOLD_RATING,(peak._max.after??0)>=PLATINUM_RATING];
   await prisma.userAchievement.createMany({data:definitions.filter((_,i)=>earned[i]).map(d=>({userId,key:d.id})),skipDuplicates:true});
   const rows=await prisma.userAchievement.findMany({where:{userId},select:{key:true,earnedAt:true}});
   return {items:definitions.map(d=>({...d,unlocked:rows.some(r=>r.key===d.id),earnedAt:rows.find(r=>r.key===d.id)?.earnedAt.toISOString()??null}))};

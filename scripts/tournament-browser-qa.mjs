@@ -152,7 +152,7 @@ try {
         assert.equal(await evaluate(session,"globalThis.monaco.editor.getModels().find(m=>m.uri.path.includes('duel-"+game.id+"')).getValue()"),source);
         assert.equal((await evaluate(session,"fetch('/api/v1/duels/"+game.id+"').then(r=>r.json())")).deadlineAt,first.deadlineAt);
         await evaluate(session,"Array.from(document.querySelectorAll('button')).find(b=>b.textContent.trim()==='Run').click(); true");
-        await until(session,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample result only.')","Sample Run did not finish",300);
+        await until(session,"document.querySelector('[aria-labelledby=console-title]')?.textContent.includes('Sample run complete.')","Sample Run did not finish",300);
         assert.notEqual((await snapshot()).matches.find(m=>m.id===slot).state,"completed");
         draftChecked=true;
       }
@@ -172,7 +172,7 @@ try {
     assert.equal(await evaluate(sessions[7],"fetch('/api/v1/duels/"+game.id+"').then(r=>r.status)"),404);
   }
   for(const session of sessions){
-    assert.equal((await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())")).rating,1200);
+    assert.equal((await evaluate(session,"fetch('/api/v1/me').then(r=>r.json())")).rating,0);
     assert.equal((await evaluate(session,"fetch('/api/v1/me/rating-history').then(r=>r.json())")).items.length,0);
   }
   const spectator=await snapshot(7);
